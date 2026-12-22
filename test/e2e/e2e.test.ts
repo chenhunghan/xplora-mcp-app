@@ -71,7 +71,10 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
   it("sends a message only once the owner allows it", async () => {
     const hello = { child: "Aino", text: "Come home" };
     expect((await call("xplora_send_message", hello)).error).toBe(true);
+    const button = async () => /name="writes" value="(\w+)">\s*<button[^>]*>([^<]+)/.exec((await owner.open("/setup")).html)!.slice(1);
+    expect(await button()).toEqual(["on", "Turn on"]);
     await owner.submit("/setup", { action: "settings", writes: "on" });
+    expect(await button()).toEqual(["off", "Turn off"]);
     expect((await call("xplora_send_message", hello)).text).toContain("Sent to Aino");
     expect(worker.xplora.asked.filter((a) => a.name === "SendChatText").map((a) => a.variables)).toEqual([{ uid: "kid-1", text: "Come home" }]);
   });
@@ -89,6 +92,12 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
 
   it("gets a fresh position from a watch that takes ten seconds", async () => {
     expect((await locating).data["children"]).toMatchObject([{ child: "Aino", fresh: true, position: { source: "gps", minutesAgo: 0 } }]);
+  });
+
+  it("still allows changes after a restart", async () => {
+    await worker.restart();
+    expect((await call("xplora_silent_time", { child: "Aino", action: "on", id: "silent-1" })).text).toContain("Turned on");
+    expect((await owner.open("/setup")).html).toContain("Sending and changing: on");
   });
 
   it("tells Muse how to connect, with this server's address", async () => {

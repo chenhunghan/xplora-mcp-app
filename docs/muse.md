@@ -43,8 +43,11 @@ routine.
 
 Never allow-list `xplora_send_message` or `xplora_silent_time`: they send a
 message to a child's watch, or change when it can be used. Ask the user each
-time, showing the child and the exact text or times. Both are off until the
-user turns them on at `https://<host>/setup`.
+time, showing the child and the exact text or times.
+
+Both are refused until the user turns them on at `https://<host>/setup`, which
+they can do at any time. So once the user has agreed to a call, make it, and
+say it's turned off only if the answer to that call says so.
 
 ## Routines
 
