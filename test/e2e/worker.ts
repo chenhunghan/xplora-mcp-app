@@ -37,6 +37,10 @@ export async function startWorker() {
   const strays: string[] = [];
   const outside = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
+    // The map: only a square's number and the program's name may leave
+    if (url.origin === "https://tile.openstreetmap.org" && /^\/\d+\/\d+\/\d+\.png$/.test(url.pathname) && !req.headers.has("cookie") && !req.headers.has("referer")) {
+      return new Response(Buffer.from("89504e470d0a1a0a", "hex"), { headers: { "content-type": "image/png" } });
+    }
     if (url.href !== "https://api.prod.myxplora.com/api/") {
       strays.push(`${req.method} ${url.host}${url.pathname}`);
       return new Response("Blocked by the test", { status: 599 });

@@ -1,47 +1,20 @@
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import type { Client } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createServer } from "../src/server.js";
+import { connect } from "./support/client.js";
 import { family, login } from "./support/family.js";
 
 const ORIGIN = "https://xplora.example.workers.dev";
 
 let f: ReturnType<typeof family>;
 let client: Client;
-let slept: number;
-
-async function connect() {
-  slept = 0;
-  const server = createServer({
-    origin: ORIGIN,
-    version: "0",
-    sealer: f.sealer,
-    account: {
-      request: (...a) => f.account.request(...a),
-      loginInfo: () => f.account.loginInfo(),
-      settings: () => f.vault.settings(),
-      rateLimit: (...a) => f.vault.rateLimit(...a),
-    },
-    sleep: async (ms) => {
-      slept += ms;
-      f.clock.now += ms;
-    },
-  });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  client = new Client({ name: "test", version: "0" });
-  await Promise.all([server.connect(a), client.connect(b)]);
-}
+let call: Awaited<ReturnType<typeof connect>>["call"];
+let slept: () => number;
 
 beforeEach(async () => {
   f = family();
   await f.account.saveLogin(login());
-  await connect();
+  ({ client, call, slept } = await connect(f, ORIGIN));
 });
-
-async function call(name: string, args: Record<string, unknown> = {}) {
-  const r = await client.callTool({ name, arguments: args });
-  const content = r.content as { type: string; text?: string; mimeType?: string }[];
-  return { error: Boolean(r.isError), text: content.find((c) => c.type === "text")?.text ?? "", content, data: (r.structuredContent ?? {}) as Record<string, any> };
-}
 
 const kid = (name: string) => f.xplora.kids.find((k) => k.name === name)!;
 
@@ -78,6 +51,13 @@ describe("where the kids are", () => {
     expect(without[0]).not.toHaveProperty("schoolMode");
   });
 
+  it("counts the steps of each day", async () => {
+    const day = (back: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Helsinki", dateStyle: "short" }).format(f.clock.now - back * 86_400_000);
+    kid("Aino").pastSteps = { [day(1)]: 9000, [day(2)]: 7000 };
+    expect((await call("xplora_steps", { child: "Aino", days: 3 })).data).toEqual({ children: [{ child: "Aino", days: [{ date: day(2), steps: 7000 }, { date: day(1), steps: 9000 }, { date: day(0), steps: 4321 }] }] });
+    expect((await call("xplora_steps", { days: 2 })).data["children"]).toHaveLength(2);
+  });
+
   it("finds a child by part of the name, and says who there is otherwise", async () => {
     expect((await call("xplora_where", { child: "ain" })).data["children"]).toHaveLength(1);
     expect((await call("xplora_where", { child: "Zoe" })).text).toContain("Aino, Eero");
@@ -93,12 +73,12 @@ describe("where the kids are", () => {
     ]);
     expect(f.xplora.count("askWatchLocate")).toBe(2);
     expect(f.xplora.count("deviceList")).toBe(6);
-    expect(slept).toBeLessThan(45_000);
+    expect(slept()).toBeLessThan(45_000);
   });
 
   it("stops waiting when every watch has answered", async () => {
     await call("xplora_locate_now");
-    expect(slept).toBe(14_000);
+    expect(slept()).toBe(14_000);
   });
 
   it("still finds one child when the other's watch can't be asked", async () => {
@@ -118,7 +98,7 @@ describe("where the kids are", () => {
   it("folds a day's fixes into stays, near a zone or at an address", async () => {
     f = family({ now: Date.UTC(2026, 11, 22, 10) });
     await f.account.saveLogin(login());
-    await connect();
+    ({ call } = await connect(f, ORIGIN));
     kid("Eero").zones = [{ id: "z2", name: "Home", lat: "60.19", lng: "24.94", rad: 200, address: "" }];
     expect((await call("xplora_location_history", { child: "Eero", date: "2026-12-21" })).data["stays"]).toMatchObject([
       { from: "2026-12-21T11:40+02:00", to: "2026-12-21T11:50+02:00", near: "Home", fixes: 2 },
@@ -134,15 +114,17 @@ describe("what reaches them", () => {
     const { data } = await call("xplora_messages", { child: "Aino" });
     expect(data["messages"]).toMatchObject([
       { from: "Aino", kind: "photo", messageId: expect.any(String) },
-      { from: "you", kind: "sticker", sticker: "👍" },
-      { from: "Aino", sticker: "😄" },
-      { from: "Aino", sticker: "😍" },
+      { from: "you", kind: "sticker", text: "👍" },
+      { from: "Aino", text: "😄" },
+      { from: "Aino", text: "😍" },
     ]);
     expect(JSON.stringify(data["messages"])).not.toContain("unread");
   });
 
   it("lists the chat of a newer watch, with what's unread", async () => {
     const { data } = await call("xplora_messages", { child: "Eero" });
+    // The newer watch's own "Sent: emoticon" beside it would hide which one it is
+    expect(data["messages"][0]).toMatchObject({ kind: "sticker", text: "😊" });
     expect(data["messages"].map((m: any) => [m.kind, m.unread ?? false])).toEqual([["sticker", false], ["text", false], ["voice", false], ["photo", true], ["video", true]]);
     expect(data["messages"][1]).toMatchObject({ from: "Eero", text: "Can I go to Leo's?" });
   });
@@ -171,10 +153,10 @@ describe("what reaches them", () => {
     const { data } = await call("xplora_notifications");
     expect(data["notifications"]).toMatchObject([
       { child: "Aino", event: "sos", position: { lat: 60.17 }, place: "Railway Square 1", batteryPercent: 44 },
-      { child: "Eero", event: "call", with: "Granny", answered: false },
-      { child: "Aino", event: "call", with: "Granny", answered: true, seconds: 75 },
-      { event: "call", with: "Parent", answered: true },
-      { event: "call", answered: true },
+      { child: "Eero", event: "call", with: "Granny", caller: "Eero", answered: false },
+      { child: "Aino", event: "call", with: "Granny", caller: "Granny", answered: true, seconds: 75 },
+      { event: "call", with: "Parent", caller: "Aino", answered: true },
+      { event: "call", with: "Parent", caller: "Parent", answered: true },
       { child: "Eero", event: "low battery", batteryPercent: 12 },
       { event: "watch turned on", text: "Eero's watch is on" },
       { event: "watch turned off" },
@@ -197,14 +179,7 @@ describe("what reaches them", () => {
 describe("sending and changing", () => {
   const hello = { child: "Aino", text: "Come home" };
 
-  it("is refused until the owner turns it on", async () => {
-    expect(await call("xplora_send_message", hello)).toMatchObject({ error: true, text: expect.stringContaining(`${ORIGIN}/setup`) });
-    expect(await call("xplora_silent_time", { child: "Aino", action: "on", id: "silent-1" })).toMatchObject({ error: true });
-    expect(f.xplora.count("SendChatText") + f.xplora.count("SetEnableSilentTime")).toBe(0);
-  });
-
   it("sends once, and never again when the answer is lost", async () => {
-    await f.vault.saveSettings({ writes: true });
     expect((await call("xplora_send_message", hello)).data).toEqual({ done: "Sent to Aino: Come home" });
     expect((await call("xplora_messages", { child: "Aino" })).data["messages"].at(-1)).toMatchObject({ from: "you", text: "Come home" });
     f.xplora.failNext = (name) => (name === "SendChatText" ? "drop" : undefined);
@@ -214,7 +189,6 @@ describe("sending and changing", () => {
   });
 
   it("changes silent times", async () => {
-    await f.vault.saveSettings({ writes: true });
     const change = async (args: object) => (await call("xplora_silent_time", { child: "Eero", ...args })).data["done"];
     expect(await change({ action: "add", from: "21:00", to: "07:30", days: ["sun", "sat"] })).toContain("Added");
     expect(kid("Eero").silent[1]).toMatchObject({ start: 1260, end: 450, weekRepeat: "1000001", status: "ENABLE" });
@@ -230,8 +204,29 @@ describe("sending and changing", () => {
 
   it("tells apps which tools change something", async () => {
     const { tools } = await client.listTools();
-    expect(tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort()).toEqual(["xplora_send_message", "xplora_silent_time"]);
-    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).sort()).toEqual(["xplora_locate_now", "xplora_send_message", "xplora_silent_time"]);
+    expect(tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort()).toEqual(["xplora_alarm", "xplora_mark_read", "xplora_safe_zone", "xplora_school_mode_now", "xplora_send_message", "xplora_silent_time"]);
+    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).sort()).toEqual(["xplora_alarm", "xplora_locate_now", "xplora_mark_read", "xplora_safe_zone", "xplora_school_mode_now", "xplora_send_message", "xplora_silent_time"]);
+  });
+});
+
+describe("the map", () => {
+  it("comes with the tools that answer with places, and may load images from this server only", async () => {
+    const { tools } = await client.listTools();
+    const shown = tools.filter((t) => (t._meta?.["ui"] as { resourceUri?: string } | undefined)?.resourceUri);
+    expect(shown.map((t) => t.name).sort()).toEqual(["xplora_locate_now", "xplora_location_history", "xplora_where"]);
+    const uri = (shown[0]!._meta!["ui"] as { resourceUri: string }).resourceUri;
+    const [view] = (await client.readResource({ uri })).contents as unknown as [{ mimeType: string; text: string; _meta: Record<string, any> }];
+    expect(view.mimeType).toBe("text/html;profile=mcp-app");
+    expect(view._meta["ui"].csp).toEqual({ resourceDomains: [ORIGIN], connectDomains: [] });
+    // Names come from other people
+    expect(view.text).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
+    expect(view.text).not.toMatch(/(src|href)="http/);
+  });
+
+  it("gets its image address beside the answer, not in it", async () => {
+    const r = await client.callTool({ name: "xplora_where", arguments: {} });
+    expect(r._meta?.["xplora/tiles"]).toMatch(new RegExp(`^${ORIGIN}/tiles/[\\w.-]+$`));
+    expect(JSON.stringify([r.content, r.structuredContent])).not.toContain("/tiles/");
   });
 });
 

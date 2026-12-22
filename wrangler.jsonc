@@ -6,8 +6,8 @@
   "main": "src/index.ts",
   // Explicit: the Deploy to Cloudflare flow can leave it off, and then the Worker has no address
   "workers_dev": true,
-  // docs/muse.md is served at /muse.md; docs/update-xplora-mcp-app.yml fills the link on /setup
-  "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.yml"], "fallthrough": true }],
+  // docs/muse.md is served at /muse.md; docs/update-xplora-mcp-app.yml fills the link on /setup; src/map.html is the map in the chat
+  "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.yml", "**/*.html"], "fallthrough": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Google's region in Finland: Cloudflare runs the Worker in its own data center closest to it.

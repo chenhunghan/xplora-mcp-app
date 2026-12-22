@@ -15,6 +15,7 @@ import { handleMedia } from "./media.js";
 import { clientKey } from "./pin.js";
 import { createServer, type Account } from "./server.js";
 import { handleSetup } from "./setup.js";
+import { handleTile } from "./tiles.js";
 
 export { XploraVault } from "./vault-do.js";
 
@@ -70,6 +71,7 @@ const site: ExportedHandler<Env> = {
     if (request.method !== "GET") return new Response("Not found", { status: 404 });
     if (pathname === "/") return landing(request, env, pkg.version);
     if (pathname.startsWith("/media/")) return handleMedia(request, new Sealer(() => encryptionKey(env)), (name, variables) => accountOf(env).request(name, variables));
+    if (pathname.startsWith("/tiles/")) return handleTile(request, new Sealer(() => encryptionKey(env)), pkg.version);
     if (pathname === "/muse.md") {
       return new Response(museGuide.replaceAll("<host>", host), { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" } });
     }

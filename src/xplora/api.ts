@@ -9,7 +9,11 @@ const APP = { key: "63fa1d10289711ea80b5992f808043b2", secret: "27ed7670379511ea
 const TIMEOUT_MS = 20_000;
 /** A dead token, a wrong password, a blocked account and a retired app key all get this code. */
 const AUTH_REFUSED = "E000004";
-const EXPLAINED: Record<string, string> = { E100008: "Xplora couldn't retrieve this message. It may have been deleted." };
+const EXPLAINED: Record<string, string> = {
+  E100008: "Xplora couldn't retrieve this message. It may have been deleted.",
+  // Seen once: adding a zone to an older watch right after removing one
+  E200011: "Xplora refused it for now (E200011), as it can right after another change to the same watch. It can be tried again in a few minutes.",
+};
 
 export interface Login {
   email?: string;
@@ -37,6 +41,8 @@ export class XploraError extends Error {
     message: string,
     /** The request may have been carried out although no answer came */
     readonly maybeDone = false,
+    /** Xplora's own */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "XploraError";
@@ -138,7 +144,7 @@ export class XploraApi {
     const data = body.data ?? {};
     if (codes.length && !Object.values(data).some((v) => v != null)) {
       const code = codes[0] ?? "";
-      throw new XploraError("refused", EXPLAINED[code] ?? `Xplora refused the request${code && ` (${code})`}.`);
+      throw new XploraError("refused", EXPLAINED[code] ?? `Xplora refused the request${code && ` (${code})`}.`, false, code);
     }
     if (!res.ok) throw new XploraError("unreachable", `Xplora answered with an error (HTTP ${res.status}). Try again in a few minutes.`, true);
     return data;

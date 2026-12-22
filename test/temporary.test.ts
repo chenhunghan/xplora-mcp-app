@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { family, login } from "./support/family.js";
+
+/** A Tuesday, 16:00 in Helsinki */
+const START = Date.UTC(2026, 11, 22, 14);
+const MIN = 60_000;
+const UNTIL = START + 60 * MIN;
+const now = { start: 960, end: 1020, weekRepeat: "0010000", description: "" };
+
+let f: ReturnType<typeof family>;
+beforeEach(async () => {
+  f = family({ now: START });
+  await f.account.saveLogin(login());
+});
+
+const silent = () => f.xplora.kids[0]!.silent;
+const add = () => f.temporaries.add("silentTime", "kid-1", now, UNTIL);
+/** Goes to when the alarm is set for, and lets it go off */
+const wake = async () => {
+  f.clock.now = f.alarm.at!;
+  delete f.alarm.at;
+  await f.temporaries.due();
+};
+
+describe("what's added for a while", () => {
+  it("is removed when it's over, and then nothing runs any more", async () => {
+    expect(await add()).toMatchObject({ ok: true });
+    expect(silent()).toHaveLength(3);
+    expect(await f.temporaries.list("kid-1", "silentTime")).toMatchObject([{ until: UNTIL }]);
+    expect(await f.temporaries.list("kid-1", "alarm")).toEqual([]);
+    expect(f.alarm.at).toBe(UNTIL + MIN);
+    await wake();
+    expect(silent().map((s) => s.id)).toEqual(["silent-1", "silent-2"]);
+    expect(await f.temporaries.list("kid-1", "silentTime")).toEqual([]);
+    expect(f.alarm.at).toBeUndefined();
+  });
+
+  it("is removed too when the answer to adding it was lost", async () => {
+    f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+    expect(await add()).toMatchObject({ ok: false, maybeDone: true });
+    expect(silent()).toHaveLength(3);
+    await wake();
+    expect(silent()).toHaveLength(2);
+  });
+
+  it("isn't kept when Xplora refused it", async () => {
+    f.xplora.failNext = (name) => (name === "AddSilentTime" ? { status: 200, body: '{"errors":[{"code":"E000001","message":"failed."}]}' } : undefined);
+    expect(await add()).toMatchObject({ ok: false });
+    expect(await f.temporaries.list("kid-1", "silentTime")).toEqual([]);
+  });
+
+  it("is tried again later when Xplora is down, less and less often, and given up before a week", async () => {
+    await add();
+    f.xplora.down = () => true;
+    const waits: number[] = [];
+    while (f.alarm.at) {
+      const before = f.alarm.at;
+      await wake();
+      if (f.alarm.at) waits.push((f.alarm.at - before) / MIN);
+    }
+    expect(waits.slice(0, 5)).toEqual([5, 15, 60, 360, 360]);
+    expect(f.clock.now - UNTIL).toBeLessThan(7 * 24 * 60 * MIN);
+    expect(waits.length).toBeLessThan(30);
+  });
+
+  it("leaves alone what the owner removed, or has besides it", async () => {
+    await add();
+    f.xplora.kids[0]!.silent = silent().filter((s) => !s.id.endsWith("new"));
+    await wake();
+    expect(silent()).toHaveLength(2);
+    expect(f.xplora.count("RemoveSilentTime")).toBe(0);
+  });
+
+  it("ends early for one child only", async () => {
+    await add();
+    await f.temporaries.add("silentTime", "kid-2", now, UNTIL);
+    expect(await f.temporaries.end("kid-1", "silentTime")).toMatchObject({ ok: true, data: 1 });
+    expect([silent().length, f.xplora.kids[1]!.silent.length]).toEqual([2, 2]);
+    expect(await f.temporaries.list("kid-2", "silentTime")).toHaveLength(1);
+  });
+});

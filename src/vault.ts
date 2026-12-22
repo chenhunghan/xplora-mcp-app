@@ -1,6 +1,5 @@
 /**
- * Rate limits, the PIN lockout and the owner's settings. Methods await nothing
- * but storage, so a Durable Object's input gates make each one atomic.
+ * Rate limits and the PIN lockout. Methods await nothing but storage, so a Durable Object's input gates make each one atomic.
  */
 
 /** The subset of DurableObjectStorage used here, so tests can pass a Map. */
@@ -9,11 +8,6 @@ export interface VaultStorage {
   put<T>(key: string, value: T): Promise<void>;
   delete(key: string): Promise<boolean>;
   list<T>(options: { prefix: string }): Promise<Map<string, T>>;
-}
-
-export interface Settings {
-  /** Sending messages and changing silent times are refused until the owner allows them */
-  writes: boolean;
 }
 
 export type Limited = { ok: true } | { ok: false; retryAfterMs: number };
@@ -26,14 +20,6 @@ export class Vault {
     private storage: VaultStorage,
     private now: () => number = Date.now,
   ) {}
-
-  async settings(): Promise<Settings> {
-    return { writes: false, ...(await this.storage.get<Partial<Settings>>("settings")) };
-  }
-
-  async saveSettings(s: Settings): Promise<void> {
-    await this.storage.put("settings", s);
-  }
 
   async rateLimit(bucket: string, limit: number, windowMs: number): Promise<Limited> {
     const room = await this.peek(bucket, limit, windowMs);

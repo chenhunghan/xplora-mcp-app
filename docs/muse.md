@@ -31,23 +31,25 @@ Allow these; they only read:
 - `xplora_where`: where each child was last seen, with battery, steps
   and whether school mode is on
 - `xplora_location_history`: where a child was on one day
+- `xplora_steps`: steps on each of the last days
 - `xplora_messages`: the chat between the user and a child
 - `xplora_open_media`: a photo, voice message or video from that chat
-- `xplora_notifications`: calls, SOS, low battery, watch on or off
+- `xplora_notifications`: calls and who made them, SOS, low battery, watch on or off
 - `xplora_watch_settings`: school mode and its hours (silent times), alarms, safe
   zones, contacts
 
-`xplora_locate_now` wakes the watch and uses its battery. Allow it if the user
-agrees, use it only when they ask where a child is right now, and never in a
-routine.
+`xplora_locate_now` wakes the watch and uses its battery: it's for where a
+child is right now, not for routines.
 
-Never allow-list `xplora_send_message` or `xplora_silent_time`: they send a
-message to a child's watch, or change when it can be used. Ask the user each
-time, showing the child and the exact text or times.
+These send something to a child's watch, or change it. The server doesn't ask
+for confirmation; when to ask is between you and the user:
 
-Both are refused until the user turns them on at `https://<host>/setup`, which
-they can do at any time. So once the user has agreed to a call, make it, and
-say it's turned off only if the answer to that call says so.
+- `xplora_send_message`: a text or a sticker
+- `xplora_mark_read`: a child's messages as read; can't be undone
+- `xplora_school_mode_now`: school mode until a time today, ends by itself
+- `xplora_silent_time`: school mode's weekly hours
+- `xplora_alarm`: alarms and reminders, weekly or once
+- `xplora_safe_zone`: safe zones such as home and school
 
 ## Routines
 

@@ -4,15 +4,23 @@
 
 Xplora doesn't publish a list, and its server refuses to give one (it answers the standard schema request with HTTP 400, `E000001`). The way to find more is to watch what the phone app sends while you use a feature.
 
-Most of the 107 operations this server doesn't use have never been tried here.
+Most of the 97 operations this server doesn't use have never been tried here.
 
-## Used by this server (21)
+## Used by this server (31)
 
+- `addAlarm(uid: String!, name: String, occurMin: Int!, start: Int!, end: Int, weekRepeat: String!, description: String, extra: JSON, timeZone: String)`
+- `addSafeZone(uid: String!, groupId: String!, name: String!, lat: String!, lng: String!, rad: Int!, address: String!)`
 - `addSilentTime(uid: String!, start: Int!, end: Int!, weekRepeat: String!, description: String, extra: JSON)`
+- `modifyAlarm(alarmId: String!, name: String, occurMin: Int, start: Int, end: Int, weekRepeat: String, description: String, status: NormalStatus, extra: JSON, timeZone: String)`
+- `modifySafeZone(zoneId: String!, groupId: String, name: String, lat: String, lng: String, rad: Int, address: String, description: String, extra: JSON)`
 - `modifySilentTime(silentId: String!, start: Int, end: Int, weekRepeat: String, description: String, extra: JSON)`
+- `removeAlarm(alarmId: String!)`
+- `removeSafeZone(zoneId: String!)`
 - `removeSilentTime(silentId: String!)`
+- `sendChatEmoticon(uid: String!, emoticonId: ChatEmoticonType!)`
 - `sendChatText(uid: String!, text: String!)`
 - `setEnableSilentTime(silentId: String!, status: NormalStatus!)`
+- `setReadChatMsg(uid: String!, msgId: String, id: String)`
 - `signInWithEmailOrPhone(countryPhoneNumber: String, phoneNumber: String, password: String!, emailAddress: String, client: ClientType!, userLang: String!, timeZone: String!)`
 - `alarms(uid: String!)`
 - `askWatchLocate(uid: String!)`
@@ -27,8 +35,10 @@ Most of the 107 operations this server doesn't use have never been tried here.
 - `fetchChatVoice(uid: String!, msgId: String!)`
 - `locHistory(uid: String!, date: Int, tz: String, limit: Int!)`
 - `notifications(uid: String, msgId: String, offset: Int, limit: Int)`
+- `safeZoneGroups(status: NormalStatus)`
 - `safeZones(uid: String!)`
 - `silentTimes(uid: String!)`
+- `userSteps(uid: String!, watchId: String!, tz: String, date: Int!)`
 
 ## Reads, not used
 
@@ -54,13 +64,11 @@ Most of the 107 operations this server doesn't use have never been tried here.
 - `ranks(campaignId: String!)`
 - `readMyInfo`
 - `reminders(uid: String!)`
-- `safeZoneGroups`
 - `startTrackingWatch(uid: String!)`
 - `staticCards`
 - `subscribedCampaign(uid: String!, needDetail: Boolean!)`
 - `trackWatch(uid: String!)`
 - `unReadChatMsgCount(uid: String!)`
-- `userSteps(uid: String!, watchId: String!, tz: String, date: Int!)`
 - `watchGroups(id: String)`
 - `watchImei(imei: String, qrCode: String, deviceKey: String)`
 - `watchLastLocate(uid: String!)`
@@ -68,38 +76,30 @@ Most of the 107 operations this server doesn't use have never been tried here.
 
 ## Changes, not used
 
-- `addAlarm(uid: String!, name: String, occurMin: Int!, start: Int!, end: Int, weekRepeat: String!, description: String, extra: JSON, timeZone: String)`
 - `addAlarmReminder(uid: String!, occurMin: Int!, start: Int!, end: Int, weekRepeat: String!, threshold: Int!, hour: Int!, minute: Int!, interval: Int!, extra: JSON)`
 - `addAvatar(fileId: String!, name: String, listOrder: Int)`
 - `addContact(uid: String!, contactName: String, countryPhoneNumber: String, phoneNumber: String, fileId: String)`
-- `addSafeZone(uid: String!, groupId: String!, name: String!, lat: String!, lng: String!, rad: Int!, address: String!)`
 - `addStep(stepCount: Int)`
 - `addWatchGroup(name: String!, extra: JSON, description: String)`
 - `addWiFi(uid: String!, ssid: String!, name: String, password: String)`
 - `deleteAlert(rid: String!)`
 - `deleteMsg(uid: String!, msgId: String!)`
-- `modifyAlarm(alarmId: String!, name: String, occurMin: Int, start: Int, end: Int, weekRepeat: String, description: String, status: NormalStatus, extra: JSON, timeZone: String)`
 - `modifyAlert(uid: String!, remind: YesOrNo!)`
 - `modifyAvatar(id: String!, fileId: String, name: String, listOrder: Int)`
 - `modifyCampaignUserProfile(uid: String, name: String, avatarId: String, profileId: String, userName: String, userProfileId: String, birthday: Int, birthStr: String, gender: Gender, height: String, weight: String)`
 - `modifyContact(contactId: String!, contactName: String, fileId: String, isAdmin: Boolean)`
-- `modifySafeZone(zoneId: String!, groupId: String, name: String, lat: String, lng: String, rad: Int, address: String, description: String, extra: JSON)`
 - `modifyWatchGroup(id: String, name: String!, extra: JSON, description: String, status: NormalStatus)`
 - `modifyWiFi(wifiId: String!, name: String, password: String)`
 - `reboot(uid: String!)`
 - `refreshToken(uid: String!, refreshToken: String!)`
-- `removeAlarm(alarmId: String!)`
 - `removeAlarmReminder(reminderId: String!)`
 - `removeAvatar(id: String!)`
 - `removeContact(contactId: String!)`
-- `removeSafeZone(zoneId: String!)`
 - `removeWiFi(wifiId: String!)`
-- `sendChatEmoticon(uid: String!, emoticonId: ChatEmoticonType!)`
 - `sendChatImage(uid: String!, format: String!, hash: String!, hashBody: String!, tm: String)`
 - `sendChatMp3(uid: String!, fileName: String!, duration: Int, hash: String, hashBody: String!, tm: String)`
 - `sendChatMsg(body: String, duration: Int, emoticonId: ChatEmoticonType, fileName: String, format: String, text: String, tm: String, type: ChatType!, uid: String!)`
 - `sendChatVoice(uid: String!, duration: Int!, hash: String!, hashBody: String!, tm: String)`
-- `setReadChatMsg(uid: String!, msgId: String, id: String)`
 - `setUserSetting(uid: String!, actionKey: String!, enabled: Boolean!)`
 - `submitIncorrectLocationData(uid: String!, lat: String!, lng: String!, timestamp: String!)`
 - `subscribeCampaign(id: String!, uid: String!, avatarId: String, fileId: String, name: String, gender: Gender, weight: String, height: String, birth: Int, birthStr: String)`

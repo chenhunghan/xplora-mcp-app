@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connect } from "./support/client.js";
+import { family, login } from "./support/family.js";
+
+/** A Tuesday, 16:00 in Helsinki */
+const START = Date.UTC(2026, 11, 22, 14);
+const HOUR = 3_600_000;
+
+let f: ReturnType<typeof family>;
+let call: Awaited<ReturnType<typeof connect>>["call"];
+
+const at = (now: number) => {
+  f.clock.now = now;
+  vi.setSystemTime(now);
+};
+const kid = (name: string) => f.xplora.kids.find((k) => k.name === name)!;
+const settings = async (child: string) => (await call("xplora_watch_settings", { child })).data;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: START, toFake: ["Date"] });
+  f = family({ now: START });
+  await f.account.saveLogin(login());
+  ({ call } = await connect(f, "https://xplora.example.workers.dev"));
+});
+afterEach(() => vi.useRealTimers());
+
+describe("school mode for now", () => {
+  const start = (until: string) => call("xplora_school_mode_now", { child: "Aino", action: "start", until });
+
+  it("starts at once and ends by itself", async () => {
+    expect((await start("17:30")).data["done"]).toContain("until 17:30");
+    expect(kid("Aino").silent.at(-1)).toMatchObject({ start: 960, end: 1050, weekRepeat: "0010000", status: "ENABLE" });
+    expect(await settings("Aino")).toMatchObject({ schoolMode: { activeNow: true, until: "17:30" }, silentTimes: [{}, {}, { removedByItself: true }] });
+    expect((await settings("Aino"))["silentTimes"][0]).not.toHaveProperty("removedByItself");
+    at(f.alarm.at!);
+    expect(f.clock.now).toBe(START + 1.5 * HOUR + 60_000);
+    await f.temporaries.due();
+    expect(kid("Aino").silent).toHaveLength(2);
+  });
+
+  it("goes past midnight, but not further than 12 hours", async () => {
+    at(START + 6 * HOUR);
+    expect((await start("07:00")).error).toBe(false);
+    expect(kid("Aino").silent.at(-1)).toMatchObject({ start: 1320, end: 420, weekRepeat: "0010000" });
+    expect(f.alarm.at).toBe(START + 15 * HOUR + 60_000);
+    for (const wrong of ["10:30", "22:00", "22:01"]) expect((await start(wrong)).error, wrong).toBe(true);
+    expect(kid("Aino").silent).toHaveLength(3);
+  });
+
+  it("takes a new end instead of the old one, and stops early", async () => {
+    await start("17:00");
+    await start("18:00");
+    expect(kid("Aino").silent.map((s) => s.end)).toEqual([840, 420, 1080]);
+    expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data["done"]).toContain("Ended");
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).text).toContain("didn't put");
+  });
+
+  it("doesn't start a second one when the first can't be ended", async () => {
+    await start("17:00");
+    f.xplora.down = (name) => name === "RemoveSilentTime";
+    expect((await start("18:00")).error).toBe(true);
+    expect(kid("Aino").silent).toHaveLength(3);
+  });
+});
+
+describe("alarms", () => {
+  const alarm = (args: object) => call("xplora_alarm", { child: "Aino", ...args });
+  const last = () => kid("Aino").alarms.at(-1)!;
+
+  it("repeat every week, and can be changed, switched and removed", async () => {
+    expect((await alarm({ action: "add", at: "07:15", days: ["mon", "fri"], name: "Bus" })).data["done"]).toContain("every week");
+    expect(last()).toMatchObject({ name: "Bus", occurMin: 435, weekRepeat: "0100010", status: "ENABLE" });
+    const { id } = last();
+    expect((await settings("Aino"))["alarms"].at(-1)).toEqual({ id, at: "07:15", days: ["mon", "fri"], on: true, name: "Bus" });
+    await alarm({ action: "off", id });
+    expect(last().status).toBe("DISABLE");
+    await alarm({ action: "remove", id });
+    expect(kid("Aino").alarms).toHaveLength(2);
+  });
+
+  it("are edited where the watch allows it, and replaced where it doesn't", async () => {
+    await alarm({ child: "Eero", action: "add", at: "07:15", days: ["mon"], name: "Bus" });
+    const { id } = kid("Eero").alarms[0]!;
+    expect((await alarm({ child: "Eero", action: "change", id, at: "07:20" })).data["done"]).toContain("Changed");
+    expect(kid("Eero").alarms).toMatchObject([{ id, name: "Bus", occurMin: 440, weekRepeat: "0100000" }]);
+
+    expect((await alarm({ action: "change", id: "alarm-2", days: ["wed"] })).data["done"]).toContain("Changed");
+    expect(kid("Aino").alarms).toMatchObject([{ id: "alarm-1" }, { name: "Football", occurMin: 1020, weekRepeat: "0001000", status: "DISABLE" }]);
+    expect(last().id).not.toBe("alarm-2");
+  });
+
+  it("keep the old one when it can't be replaced, and say when both are there", async () => {
+    f.xplora.down = (name) => name === "AddAlarm";
+    expect((await alarm({ action: "change", id: "alarm-1", at: "07:20" })).error).toBe(true);
+    expect(kid("Aino").alarms.map((a) => a.id)).toEqual(["alarm-1", "alarm-2"]);
+    f.xplora.down = (name) => name === "RemoveAlarm";
+    expect((await alarm({ action: "change", id: "alarm-1", at: "07:20" })).text).toMatch(/new one was added, but the old one may still be there.*don't do it again/);
+    expect(kid("Aino").alarms).toHaveLength(3);
+  });
+
+  it("aren't changed when they, or a school mode, are removed by themselves at a set time", async () => {
+    await alarm({ action: "add", at: "17:00", once: true });
+    expect((await alarm({ action: "change", id: last().id, at: "19:00" })).text).toContain("rings once");
+    expect(last().occurMin).toBe(1020);
+    await call("xplora_school_mode_now", { child: "Aino", action: "start", until: "17:00" });
+    const { id } = kid("Aino").silent.at(-1)!;
+    expect((await call("xplora_silent_time", { child: "Aino", action: "change", id, to: "19:00" })).text).toContain("xplora_school_mode_now");
+    expect(kid("Aino").silent.at(-1)!.end).toBe(1020);
+  });
+
+  it("ring once on the next such day, and are removed after it", async () => {
+    expect((await alarm({ action: "add", at: "15:00", once: true })).data["done"]).toContain("15:00 on 2026-12-23, once");
+    expect(last()).toMatchObject({ weekRepeat: "0001000", name: "Alarm" });
+    await alarm({ action: "add", at: "07:00", days: ["tue"], once: true });
+    expect(last()).toMatchObject({ weekRepeat: "0010000" });
+    expect((await f.temporaries.list("kid-1", "alarm")).map((t) => new Date(t.until).toISOString())).toEqual(expect.arrayContaining(["2026-12-23T13:15:00.000Z", "2026-12-29T05:15:00.000Z"]));
+    at(f.alarm.at!);
+    await f.temporaries.due();
+    expect(kid("Aino").alarms).toHaveLength(3);
+    expect(f.alarm.at).toBe(Date.UTC(2026, 11, 29, 5, 16));
+  });
+
+  it("need what they need", async () => {
+    for (const args of [{ action: "add", at: "07:00" }, { action: "add", days: ["mon"] }, { action: "add", at: "07:00", days: ["mon", "tue"], once: true }, { action: "change", id: "alarm-1" }, { action: "off", id: "alarm-9" }]) expect((await alarm(args)).text).toContain("Nothing was done");
+    expect(kid("Aino").alarms).toHaveLength(2);
+  });
+});
+
+describe("safe zones", () => {
+  const zone = (args: object) => call("xplora_safe_zone", { child: "Aino", ...args });
+
+  it("are added where the watch is or at a place, changed and removed", async () => {
+    expect((await zone({ action: "add", name: "School", here: true })).data["done"]).toContain("11 minutes ago");
+    expect(kid("Aino").zones).toMatchObject([{ name: "School", lat: "60.17", lng: "24.94", rad: 300 }]);
+    expect(f.xplora.asked.at(-1)).toMatchObject({ variables: { groupId: "group-2" } });
+    await zone({ action: "add", name: "Field", lat: 60.2, lng: 24.9, radiusMeters: 500, address: "Field Road" });
+    expect(f.xplora.asked.at(-1)).toMatchObject({ variables: { groupId: "group-1" } });
+    const { id } = kid("Aino").zones[1]!;
+    await zone({ action: "change", id, radiusMeters: 400 });
+    expect(kid("Aino").zones[1]).toEqual({ id, name: "Field", lat: "60.2", lng: "24.9", rad: 400, address: "Field Road" });
+    expect((await settings("Aino"))["safeZones"][1]).toMatchObject({ id, name: "Field", radiusMeters: 400 });
+    await zone({ action: "remove", id });
+    expect(kid("Aino").zones).toHaveLength(1);
+    expect((await zone({ action: "add", name: "Yard", lat: 60.2, lng: 24.9 })).text).toContain("tried again in a few minutes. Nothing was done.");
+    expect((await zone({ action: "add", name: "Yard", lat: 60.2, lng: 24.9, radiusMeters: 200 })).error).toBe(true);
+    expect(kid("Aino").zones).toHaveLength(1);
+  });
+
+  it("are never put at a guessed place", async () => {
+    for (const args of [{ action: "add", name: "Home" }, { action: "add", name: "Home", lat: 60 }, { action: "add", name: "Home", lat: 60, lng: 24, here: true }, { action: "add", here: true }, { action: "change", id: "zone-9", name: "Home" }]) expect((await zone(args)).text).toContain("Nothing was done");
+    kid("Aino").position.tm = 0;
+    expect((await zone({ action: "add", name: "Home", here: true })).text).toContain("no known position");
+    expect(kid("Aino").zones).toEqual([]);
+  });
+});
+
+describe("messages", () => {
+  it("can be a sticker, which reads back as the same one", async () => {
+    expect((await call("xplora_send_message", { child: "Aino", sticker: "👍" })).data["done"]).toBe("Sent to Aino: 👍");
+    expect(f.xplora.asked.at(-1)).toMatchObject({ variables: { emoticonId: "M1014" } });
+    expect((await call("xplora_messages", { child: "Aino" })).data["messages"].at(-1)).toMatchObject({ from: "you", text: "👍" });
+    for (const wrong of [{}, { text: "Hi", sticker: "👍" }, { sticker: "🦖" }]) expect((await call("xplora_send_message", { child: "Aino", ...wrong })).error).toBe(true);
+  });
+
+  it("are marked read, the child's only", async () => {
+    expect((await call("xplora_mark_read", { child: "Eero" })).data["done"]).toContain("Marked 2 from Eero as read.");
+    expect(kid("Eero").chats.filter((c) => c.readFlag === 2)).toEqual([]);
+    const asked = f.xplora.count("setReadChatMsg");
+    expect((await call("xplora_mark_read", { child: "Eero" })).data["done"]).toContain("Nothing");
+    expect([asked, f.xplora.count("setReadChatMsg")]).toEqual([2, 2]);
+  });
+
+  it("says how far it got when marking stops halfway", async () => {
+    f.xplora.down = (name) => name === "setReadChatMsg" && f.xplora.count("setReadChatMsg") > 1;
+    expect(await call("xplora_mark_read", { child: "Eero" })).toMatchObject({ error: true, text: expect.stringContaining("1 of 2 were marked") });
+  });
+});

@@ -65,15 +65,6 @@ ${info.refused ? `<p class="error">Xplora refused this login since. Enter it aga
 <button type="submit">Sign in and save</button></form></details>`;
 }
 
-/** One button that acts at once: a tick box could be ticked and then lost by leaving with another section's button. */
-function writesSection(writes: boolean): string {
-  return `<h2>Sending and changing: ${writes ? "on" : "off"}</h2>
-<p>${writes ? "Connected apps can send messages to the watches and change school mode (silent times)." : "Connected apps can only look. They can't send messages to the watches or change school mode (silent times)."}</p>
-<p class="muted">The server tells apps to ask you before each one, but it's the app that asks: have this on only if yours does. "Locate now" works either way.</p>
-<form method="post" action="/setup"><input type="hidden" name="action" value="settings"><input type="hidden" name="writes" value="${writes ? "off" : "on"}">
-<button type="submit" class="secondary">${writes ? "Turn off" : "Turn on"}</button></form>`;
-}
-
 async function appsSection(env: Env, timeZone: string): Promise<string> {
   const { items } = await env.OAUTH_PROVIDER.listUserGrants("owner", { limit: 50 });
   if (!items.length) return `<h2>Connected apps</h2><p>None yet.</p>`;
@@ -104,8 +95,7 @@ interface Notice {
 }
 
 async function home(request: Request, env: Env, notice?: Notice): Promise<Response> {
-  const vault = vaultOf(env);
-  const [info, settings] = await Promise.all([vault.loginInfo(), vault.settings()]);
+  const info = await vaultOf(env).loginInfo();
   const here = String((request as { cf?: { timezone?: unknown } }).cf?.timezone ?? "UTC");
   const timeZone = info?.timeZone ?? (validTimeZone(here) ? here : "UTC");
   return page({
@@ -114,7 +104,6 @@ async function home(request: Request, env: Env, notice?: Notice): Promise<Respon
     status: notice && !notice.ok ? 400 : 200,
     body: `<h1>Setup</h1>${notice ? `<p class="${notice.ok ? "ok" : "error"}" role="status">${escapeHtml(notice.text)}</p>` : ""}
 ${loginSection(info, timeZone)}
-${writesSection(settings.writes)}
 ${await appsSection(env, timeZone)}
 ${updatesSection(env)}
 <form method="post" action="/setup"><input type="hidden" name="action" value="done"><button type="submit" class="secondary">Done</button></form>`,
@@ -170,11 +159,6 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
     case "forget":
       await vaultOf(env).forgetLogin();
       return home(request, env, { ok: true, text: "Removed. Connected apps can't see anything until you add an account again." });
-    case "settings": {
-      const writes = data.get("writes") === "on";
-      await vaultOf(env).saveSettings({ writes });
-      return home(request, env, { ok: true, text: writes ? "Sending and changing is on." : "Sending and changing is off." });
-    }
     case "disconnect":
       await env.OAUTH_PROVIDER.revokeGrant(String(data.get("grant") ?? ""), "owner");
       return home(request, env, { ok: true, text: "Disconnected. It can take a minute until the app notices." });

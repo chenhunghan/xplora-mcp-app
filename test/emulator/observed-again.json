@@ -1,0 +1,347 @@
+{
+ "how steps are listed": {
+  "day": "number",
+  "daySteps": "list",
+  "daySteps[].key": "string like 9999-99-99",
+  "daySteps[].step": "number",
+  "monthSteps": "list",
+  "monthSteps[].key": "string like 9999-99",
+  "monthSteps[].step": "number",
+  "timeSteps": "list",
+  "timeSteps[].key": "string like 9999-99-99T99",
+  "timeSteps[].step": "number"
+ },
+ "watch 1 a zone of 200 m test": "nothing was added",
+ "watch 1 a zone of 300 m test": "nothing was added",
+ "watch 1 a zone of 500 m after removing it": "gone",
+ "watch 1 a zone of 500 m after: only its name": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test 2",
+  "rad": 300
+ },
+ "watch 1 a zone of 500 m after: only its place": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test 2",
+  "rad": 300
+ },
+ "watch 1 a zone of 500 m after: size 200 m": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 300
+ },
+ "watch 1 a zone of 500 m after: size 300 m": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 300
+ },
+ "watch 1 a zone of 500 m as added": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 500
+ },
+ "watch 1 a zone of 500 m: only its name": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 a zone of 500 m: only its place": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 a zone of 500 m: size 200 m": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 1 a zone of 500 m: size 300 m": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 add a zone of 200 m": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 1 add a zone of 300 m": {
+  "answer": "null",
+  "codes": [
+   "E200011"
+  ],
+  "status": 200
+ },
+ "watch 1 add a zone of 500 m": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 1 add an alarm": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 1 an alarm after removing it": "gone",
+ "watch 1 an alarm after: its time with a start as Xplora keeps it": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm after: its time with all the rest": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm after: its time without a start": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm after: only its days": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm after: only its name": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm as added": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm: its time with a start as Xplora keeps it": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 an alarm: its time with all the rest": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 an alarm: its time without a start": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 an alarm: only its days": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 an alarm: only its name": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 remove a zone of 500 m": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 remove an alarm": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 a zone of 200 m test": "nothing was added",
+ "watch 2 a zone of 300 m after removing it": "gone",
+ "watch 2 a zone of 300 m as added": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 300
+ },
+ "watch 2 a zone of 500 m after removing it": "gone",
+ "watch 2 a zone of 500 m after: only its name": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test 2",
+  "rad": 300
+ },
+ "watch 2 a zone of 500 m after: only its place": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test 2",
+  "rad": 300
+ },
+ "watch 2 a zone of 500 m after: size 200 m": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 300
+ },
+ "watch 2 a zone of 500 m after: size 300 m": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 300
+ },
+ "watch 2 a zone of 500 m as added": {
+  "address": "as given",
+  "lat": "as given",
+  "lng": "as given",
+  "name": "Test",
+  "rad": 500
+ },
+ "watch 2 a zone of 500 m: only its name": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 a zone of 500 m: only its place": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 a zone of 500 m: size 200 m": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 2 a zone of 500 m: size 300 m": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 add a zone of 200 m": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 2 add a zone of 300 m": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 2 add a zone of 500 m": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 2 add an alarm": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 2 an alarm after removing it": "gone",
+ "watch 2 an alarm after: its time with a start as Xplora keeps it": {
+  "name": "Test",
+  "occurMin": 184,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm after: its time with all the rest": {
+  "name": "Test",
+  "occurMin": 183,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm after: its time without a start": {
+  "name": "Test",
+  "occurMin": 182,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm after: only its days": {
+  "name": "Test",
+  "occurMin": 184,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "0000001"
+ },
+ "watch 2 an alarm after: only its name": {
+  "name": "Test 2",
+  "occurMin": 184,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "0000001"
+ },
+ "watch 2 an alarm as added": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm: its time with a start as Xplora keeps it": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 an alarm: its time with all the rest": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 an alarm: its time without a start": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 an alarm: only its days": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 an alarm: only its name": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 remove a zone of 300 m": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 remove a zone of 500 m": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 remove an alarm": {
+  "answer": "number",
+  "status": 200
+ }
+}

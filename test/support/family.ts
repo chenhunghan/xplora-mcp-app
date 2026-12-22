@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { XploraAccount } from "../../src/account.js";
 import { Sealer } from "../../src/crypto.js";
+import { Temporaries } from "../../src/temporary.js";
 import { Vault } from "../../src/vault.js";
 import { XploraApi, type Login } from "../../src/xplora/api.js";
 import { EMAIL, PASSWORD, TIME_ZONE, XploraEmulator } from "../emulator/xplora.js";
@@ -16,5 +17,9 @@ export function family(clock: { now: number } = { now: Date.now() }) {
   const sealer = new Sealer("a".repeat(64));
   const vault = new Vault(storage, now);
   const start = () => new XploraAccount(storage, vault, sealer, new XploraApi(xplora.fetcher, now), now);
-  return { clock, xplora, storage, sealer, vault, account: start(), restart: start };
+  const account = start();
+  /** When the Durable Object's alarm would go off */
+  const alarm: { at?: number } = {};
+  const temporaries = new Temporaries(storage, (...a) => account.request(...a), async (at) => void (alarm.at = at), now);
+  return { clock, xplora, storage, sealer, vault, account, temporaries, alarm, restart: start };
 }

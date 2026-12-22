@@ -41,9 +41,21 @@ export function localDay(ms: number, timeZone: string): string {
   return localTime(ms, timeZone).slice(0, 10);
 }
 
-/** Epoch ms of 12:00 on that day there: safely inside the day, whatever the clocks do. */
-export function noon(day: string, timeZone: string): number {
-  const utc = Date.parse(`${day}T12:00:00Z`);
-  const [, sign, h, m] = /([+-])(\d{2}):(\d{2})$/.exec(localTime(utc, timeZone))!;
-  return utc - (sign === "-" ? -1 : 1) * (Number(h) * 60 + Number(m)) * 60_000;
+/** Epoch ms of a day's "07:30" there. */
+export function moment(day: string, clock: string, timeZone: string): number {
+  const utc = Date.parse(`${day}T${clock}:00Z`);
+  const from = (ms: number) => {
+    const [, sign, h, m] = /([+-])(\d{2}):(\d{2})$/.exec(localTime(ms, timeZone))!;
+    return utc - (sign === "-" ? -1 : 1) * (Number(h) * 60 + Number(m)) * 60_000;
+  };
+  // Twice, because the clocks may change between the first guess and the answer
+  return from(from(utc));
 }
+
+/** Safely inside the day, whatever the clocks do. */
+export const noon = (day: string, timeZone: string): number => moment(day, "12:00", timeZone);
+
+/** 0 is Sunday */
+export const weekday = (day: string): number => new Date(`${day}T00:00Z`).getUTCDay();
+
+export const dayAfter = (day: string, days = 1): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

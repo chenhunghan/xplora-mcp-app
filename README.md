@@ -11,12 +11,24 @@ Unofficial: not affiliated with Xplora. It uses the private API behind Xplora's 
 | `xplora_where` | Each child's last known position, how old it is, safe zone, battery, steps, and whether school mode is on |
 | `xplora_locate_now` | Asks the watch for a fresh position; takes up to about 35 seconds |
 | `xplora_location_history` | Where a child was on one day (Xplora keeps about 3) |
+| `xplora_steps` | Steps on each of the last days |
 | `xplora_messages` | Your chat with a child: texts, stickers, photos, voice, video |
 | `xplora_open_media` | Opens a photo in the chat; voice and video as a 10-minute link |
-| `xplora_notifications` | Calls (answered or not), SOS, low battery, watch on or off |
+| `xplora_notifications` | Calls (who called, answered or not), SOS, low battery, watch on or off |
 | `xplora_watch_settings` | School mode and its hours, alarms, safe zones, contacts |
-| `xplora_send_message` | Sends a text to a watch. Off until you turn it on |
-| `xplora_silent_time` | Adds, changes, switches or removes school mode's hours. Off until you turn it on |
+
+The first three also show a map in apps that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview).
+
+These send something or change it. Whether your assistant asks you first is up to it and its settings:
+
+| Tool | What it does |
+| --- | --- |
+| `xplora_send_message` | Sends a text or a sticker to a watch |
+| `xplora_mark_read` | Marks a child's messages as read |
+| `xplora_school_mode_now` | School mode from now until a time you say; ends by itself |
+| `xplora_silent_time` | Adds, changes, switches or removes school mode's weekly hours |
+| `xplora_alarm` | The same for alarms and reminders, weekly or once |
+| `xplora_safe_zone` | Adds, changes or removes a safe zone |
 
 Xplora only gives a parent's account its own chats. Messages between a child and other people can't be read.
 
@@ -50,12 +62,13 @@ This means whoever controls this repository can change the code that sees where 
 - Your Xplora login is encrypted in your own Cloudflare account and sent only to Xplora. The password itself isn't kept, but its hash is, and Xplora accepts that hash as a password.
 - That login and the server's settings are stored and used only inside the EU. The Worker itself is set to run near Finland, but Cloudflare treats that as a wish, not a promise, and requests enter its network wherever your assistant is. The list of connected apps is in Cloudflare KV, which is worldwide; it holds nothing about the kids.
 - By default the encryption key is stored in the same Cloudflare account. To keep it apart, set your own before Setup: make one with `openssl rand -hex 32` and add it in Cloudflare as a secret named `TOKEN_ENCRYPTION_KEY`.
+- The map's images come from [OpenStreetMap](https://www.openstreetmap.org), through your server. OpenStreetMap sees which squares of the map are asked for, so roughly which area, but not whose they are, who's looking, or the exact positions. Apps that don't show the map don't load them.
 - Nothing is logged, and positions and messages aren't stored: recent answers are only held in memory for a while, so the same question doesn't reach Xplora twice.
-- Sending is off by default. When it's on, the server tells your app to ask you first, but only the app can make sure it does.
+- **What you connect can also send messages and change the watches' settings.** The server doesn't ask for confirmation: that's up to the app. It stops at 20 messages and 20 changes an hour.
 
 ## Limits
 
-Xplora blocks accounts that ask too often. This server asks only when you do, reuses its sign-in (about 35 days) and recent answers, and stops at 300 requests an hour and 8 sign-ins a day. If Xplora refuses your password it stops trying until you enter it again.
+Xplora blocks accounts that ask too often. This server asks only when you do (except once, to end a temporary school mode or remove an alarm that has rung), reuses its sign-in (about 35 days) and recent answers, and stops at 300 requests an hour and 8 sign-ins a day. If Xplora refuses your password it stops trying until you enter it again.
 
 ## Development
 
@@ -65,7 +78,7 @@ npm run dev                      # http://localhost:8787
 npm run check && npm run lint && npm test
 ```
 
-`npm run probe -- tools` signs in to your real account once and records how it answers everything the tools ask, for the emulator in `test/`. It keeps counts and field types, never names, messages or positions, and asks before anything a watch would notice.
+`npm run probe -- tools` (and `-- more` and `-- again`, for what 0.3 added) signs in to your real account once and records how it answers everything the tools ask, for the emulator in `test/`. It keeps counts and field types, never names, messages or positions, and asks before anything a watch would notice.
 
 `npm run deploy` deploys from the command line, without a copy on GitHub. Set the PIN with `npx wrangler secret put OWNER_PIN`.
 

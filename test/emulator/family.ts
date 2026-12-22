@@ -14,6 +14,8 @@ export interface Entry {
   /** 1 read, 2 not */
   readFlag: 1 | 2;
   create: number;
+  /** When it was marked read, in ms */
+  markedAt?: number;
   sender: { id: string };
   receiver: { id: string };
   data: Record<string, unknown>;
@@ -45,6 +47,8 @@ export interface Kid {
   inZone: string;
   battery: number;
   steps: number;
+  /** By day, "2026-12-21" */
+  pastSteps: Record<string, number>;
   /** Whether it answers when it's asked where it is */
   reachable: boolean;
   history: Fix[];
@@ -124,6 +128,11 @@ function newerEntry(kid: Kid, type: string, create: number, content: Record<stri
   };
 }
 
+/** An unanswered call, as the newer watch reports one. */
+export function ringing(kid: Kid, create: number, childCalled: boolean): Entry {
+  return newerEntry(kid, "CALL_LOG", create, { call_name: "Parent", call_time: create, call_type: childCalled ? 1 : 2, call_number: "0400000001", duration: 0, call_mode: 2, call_mode_detail: childCalled ? 50 : 21, icon_key: "", icon_data: "", icon_direct: ICON, sub_type: "", voip: 0 }, 2);
+}
+
 const PLACE = { poi: "Railway Square", city: "Helsinki", address: "Railway Square 1", province: "Uusimaa", country_code: "FI", country_name: "Finland" };
 const NO_PLACE = { poi: "", city: "", address: "", province: "", country_code: "", country_name: "" };
 
@@ -138,6 +147,7 @@ export function family(now: number): { kids: Kid[]; feed: Entry[] } {
     inZone: "",
     battery: 71,
     steps: 4321,
+    pastSteps: Object.fromEntries([1, 7, 40].map((back) => [new Date(now - back * 86_400_000).toISOString().slice(0, 10), 5000 + back])),
     reachable: true,
     history: [
       { tm: s - DAY, lat: 60.19, lng: 24.94, locateType: "WIFI", addr: "Home Street 1" },
@@ -151,8 +161,8 @@ export function family(now: number): { kids: Kid[]; feed: Entry[] } {
       { id: "silent-2", start: 1260, end: 420, weekRepeat: "1111111", description: "", status: "DISABLE" },
     ],
     alarms: [
-      { id: "alarm-1", name: "Wake up", occurMin: 420, start: 0, weekRepeat: "0111110", status: "ENABLE" },
-      { id: "alarm-2", name: "Football", occurMin: 1020, start: 0, weekRepeat: "0010000", status: "DISABLE" },
+      { id: "alarm-1", name: "Wake up", occurMin: 420, start: s - 90 * DAY, weekRepeat: "0111110", status: "ENABLE" },
+      { id: "alarm-2", name: "Football", occurMin: 1020, start: s - 90 * DAY, weekRepeat: "0010000", status: "DISABLE" },
     ],
     contacts: [
       { id: "contact-1", name: "Parent", countryPhoneNumber: "358", phoneNumber: "400000001", guardianType: "FIRST" },

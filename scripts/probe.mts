@@ -6,11 +6,16 @@
  *   npm run probe -- tools   how Xplora answers everything the server's tools ask, and mistakes;
  *                            what the emulator in test/ is built from. Asks before anything a
  *                            watch would notice.
+ *   npm run probe -- more    the same for safe zones, alarms, steps, stickers, read marks and
+ *                            who called whom
+ *   npm run probe -- again LAT,LNG "ADDRESS"
+ *                            what was refused in "more", in other ways. The place is where the
+ *                            safe zone test goes; it isn't in the report.
  *
  * Logs in once (never retried), makes a handful of reads, and prints counts,
  * types and ages only: no names, messages, coordinates, numbers or tokens.
  * Nothing is marked read. The same summary goes to probe-report.json, or
- * probe-tools-report.json for "tools".
+ * probe-tools-report.json for "tools", and so on.
  */
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -30,10 +35,13 @@ if (!["https://api.prod.myxplora.com", "http://localhost", "http://127.0.0.1"].i
 }
 
 const mode: string = process.argv[2] ?? "web";
-if (!["web", "app", "tools"].includes(mode)) throw new Error("Usage: npm run probe -- [web|app|tools]");
+if (!["web", "app", "tools", "more", "again"].includes(mode)) throw new Error("Usage: npm run probe -- [web|app|tools|more|again]");
+const [, lat, lng] = /^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/.exec(process.argv[3] ?? "") ?? [];
+if (mode === "again" && !(lat && lng)) throw new Error('Usage: npm run probe -- again 12.345,67.890 "Street 1, Town"');
 const which = mode === "app" ? "app" : "web";
 const client = CLIENTS[which];
-const REPORT = mode === "tools" ? "probe-tools-report.json" : "probe-report.json";
+const SURVEY = ["tools", "more", "again"].includes(mode);
+const REPORT = SURVEY ? `probe-${mode}-report.json` : "probe-report.json";
 
 const report: Record<string, unknown> = { at: new Date().toISOString(), client: which };
 let requests = 0;
@@ -188,21 +196,25 @@ async function main(): Promise<void> {
       hasSteps: w.stepsInfo?.todaysSteps != null,
       unread: w.unreadChatMessageCount ?? null,
     }));
-  if (mode === "tools") {
-    return survey({
+  if (SURVEY) {
+    return survey(
+      {
       gql,
       auth,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       now: Date.now,
       wait: (ms) => sleep(Number(process.env.XPLORA_PROBE_WAIT_MS ?? ms)),
       yes: async (question) => /^y/i.test(await ask(question)),
+      done: (instruction) => ask(instruction),
       record: (label, short, value) => {
         report[label] = value;
         console.log(`  ${label}: ${short}`);
       },
       heading: (text) => console.log(`\n${text}`),
       saveSchema: (schema) => writeFileSync("xplora-schema.json", `${JSON.stringify(schema, null, 1)}\n`),
-    });
+      },
+      mode === "again" ? { lat: lat!, lng: lng!, address: process.argv[4] ?? "" } : mode === "more" ? "more" : "tools",
+    );
   }
   show("watches", locations());
 

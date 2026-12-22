@@ -4,8 +4,8 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 export class ToolError extends Error {}
 
 /** The same data as text and structured: some apps show the model only one of them. */
-export function ok(data: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(data, null, 1) }], structuredContent: data };
+export function ok(data: Record<string, unknown>, _meta?: Record<string, unknown>): CallToolResult {
+  return { content: [{ type: "text", text: JSON.stringify(data, null, 1) }], structuredContent: data, ...(_meta && { _meta }) };
 }
 
 export function fail(text: string): CallToolResult {

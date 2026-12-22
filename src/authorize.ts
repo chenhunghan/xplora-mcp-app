@@ -35,7 +35,7 @@ function form(p: Pending, sealed: string, error?: string): Response {
     status: error ? 400 : 200,
     body: `<h1>Connect an app</h1>
 <div class="who">${who} wants to see your kids' watches through this server. It returns to <code>${escapeHtml(p.client.host)}</code>.</div>
-<p class="muted">It will be able to see where your kids are, their messages with you, and their calls and alerts. What it reads also goes to the company that runs it. Connect only apps you trust with that.</p>
+<p class="muted">It will be able to see where your kids are, their messages with you, and their calls and alerts. It can also send messages to the watches and change school mode, alarms and safe zones. Whether it asks you first is up to the app. What it reads also goes to the company that runs it. Connect only apps you trust with that.</p>
 ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/authorize">
 <input type="hidden" name="tx" value="${escapeHtml(sealed)}">

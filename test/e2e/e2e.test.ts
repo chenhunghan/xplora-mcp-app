@@ -37,7 +37,7 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
   it("lets an app in only through the PIN", async () => {
     expect((await fetch(`${worker.origin}/mcp`, { method: "POST" })).status).toBe(401);
     app = await connectApp(worker.origin, owner);
-    expect((await app.listTools()).tools).toHaveLength(9);
+    expect((await app.listTools()).tools).toHaveLength(14);
   });
 
   it("answers with the same sign-in after a restart", async () => {
@@ -68,13 +68,19 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     expect((await fetch(changed)).status).toBe(404);
   });
 
-  it("sends a message only once the owner allows it", async () => {
+  it("shows a map with images from this server", async () => {
+    const { _meta } = await app.callTool({ name: "xplora_where", arguments: {} });
+    const tiles = String(_meta?.["xplora/tiles"]);
+    expect(tiles.startsWith(`${worker.origin}/tiles/`)).toBe(true);
+    const image = await fetch(`${tiles}/15/18654/9480.png`);
+    expect([image.status, image.headers.get("content-type")]).toEqual([200, "image/png"]);
+    expect((await fetch(`${worker.origin}/tiles/made-up/15/18654/9480.png`)).status).toBe(404);
+    const { contents } = await app.readResource({ uri: "ui://xplora-mcp-app/map.html" });
+    expect((contents[0] as { text: string }).text).toContain("ui/initialize");
+  });
+
+  it("sends a message", async () => {
     const hello = { child: "Aino", text: "Come home" };
-    expect((await call("xplora_send_message", hello)).error).toBe(true);
-    const button = async () => /name="writes" value="(\w+)">\s*<button[^>]*>([^<]+)/.exec((await owner.open("/setup")).html)!.slice(1);
-    expect(await button()).toEqual(["on", "Turn on"]);
-    await owner.submit("/setup", { action: "settings", writes: "on" });
-    expect(await button()).toEqual(["off", "Turn off"]);
     expect((await call("xplora_send_message", hello)).text).toContain("Sent to Aino");
     expect(worker.xplora.asked.filter((a) => a.name === "SendChatText").map((a) => a.variables)).toEqual([{ uid: "kid-1", text: "Come home" }]);
   });
@@ -90,14 +96,22 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     expect(worker.xplora.kids[0]!.silent).toHaveLength(2);
   });
 
+  it("puts a watch in school mode for now, and ends it early", async () => {
+    const now = (args: object) => call("xplora_school_mode_now", { child: "Eero", ...args });
+    const until = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Helsinki", hour: "2-digit", minute: "2-digit" }).format(Date.now() + 3_600_000);
+    expect((await now({ action: "start", until })).text).toContain(`until ${until}`);
+    expect(worker.xplora.kids[1]!.silent).toHaveLength(2);
+    expect((await now({ action: "stop" })).error).toBe(false);
+    expect(worker.xplora.kids[1]!.silent).toHaveLength(1);
+  });
+
   it("gets a fresh position from a watch that takes ten seconds", async () => {
     expect((await locating).data["children"]).toMatchObject([{ child: "Aino", fresh: true, position: { source: "gps", minutesAgo: 0 } }]);
   });
 
-  it("still allows changes after a restart", async () => {
+  it("still changes things after a restart", async () => {
     await worker.restart();
     expect((await call("xplora_silent_time", { child: "Aino", action: "on", id: "silent-1" })).text).toContain("Turned on");
-    expect((await owner.open("/setup")).html).toContain("Sending and changing: on");
   });
 
   it("tells Muse how to connect, with this server's address", async () => {

@@ -17,7 +17,7 @@ const SIGN_INS = { limit: 8, windowMs: 86_400_000 };
 const EXPIRY_MARGIN_MS = 3_600_000;
 
 /** Errors travel as data: class instances don't survive Durable Object RPC. */
-export type Answer = { ok: true; data: unknown; userId: string } | { ok: false; message: string; needsSetup?: boolean; maybeDone?: boolean };
+export type Answer = { ok: true; data: unknown; userId: string } | { ok: false; message: string; needsSetup?: boolean; maybeDone?: boolean; code?: string };
 
 export interface LoginInfo {
   account: string;
@@ -109,7 +109,7 @@ export class XploraAccount {
       return { ok: true, data: data[operation(name).field] ?? null, userId };
     } catch (err) {
       if (err instanceof NeedsSetup) return { ok: false, message: err.message, needsSetup: true };
-      if (err instanceof XploraError) return { ok: false, message: err.message, maybeDone: err.maybeDone };
+      if (err instanceof XploraError) return { ok: false, message: err.message, maybeDone: err.maybeDone, ...(err.code && { code: err.code }) };
       return { ok: false, message: "Something went wrong talking to Xplora.", maybeDone: true };
     }
   }

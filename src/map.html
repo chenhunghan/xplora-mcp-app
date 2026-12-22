@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the kids are</title>
+<style>
+:root { color-scheme: light; --bg: #fff; --fg: #1c1c1a; --muted: #6b6b66; --line: #e2e2dc; --land: #eceae4; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #1f1f1d; --fg: #ededea; --muted: #a3a39c; --line: #3a3a35; --land: #2a2a27; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#map { position: relative; height: 320px; overflow: hidden; background: var(--land); touch-action: none; cursor: grab; user-select: none; }
+#map img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
+:root[data-theme="dark"] #map img { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85); }
+#map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 4px; }
+#zoom button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: 600 18px/1 system-ui; cursor: pointer; }
+#credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: var(--bg); color: var(--muted); font-size: 11px; opacity: .85; }
+ol { list-style: none; margin: 0; padding: 4px 14px 10px; }
+li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+li[data-at] { cursor: pointer; }
+.dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; }
+.muted { color: var(--muted); font-size: 13px; }
+#note { padding: 16px 14px; }
+[hidden] { display: none !important; }
+</style>
+<div id="map" hidden><div id="tiles"></div><svg id="marks" aria-hidden="true"></svg>
+<div id="zoom"><button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button></div>
+<div id="credit">© OpenStreetMap contributors</div></div>
+<ol id="list"></ol>
+<p id="note" class="muted">Waiting for the positions…</p>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#7e22ce", "#b45309", "#0e7490"];
+const SVG = "http://www.w3.org/2000/svg";
+const make = (name, attributes, parent, text) => {
+  const el = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return parent.appendChild(el);
+};
+
+// ---- The map: Web Mercator, in pixels of the current zoom
+let points = [], route = false, tiles = "", zoom = 15, centre = { x: 0.5, y: 0.5 };
+const world = (p) => ({ x: (p.lng + 180) / 360, y: (1 - Math.asinh(Math.tan((p.lat * Math.PI) / 180)) / Math.PI) / 2 });
+const size = () => 256 * 2 ** zoom;
+
+function fit() {
+  const at = points.map(world), { clientWidth: w, clientHeight: h } = $("map");
+  const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  centre = { x: (left + right) / 2, y: (top + bottom) / 2 };
+  zoom = 16;
+  while (zoom > 2 && ((right - left) * size() > w - 90 || (bottom - top) * size() > h - 90)) zoom -= 1;
+}
+
+function draw() {
+  const { clientWidth: w, clientHeight: h } = $("map"), s = size(), n = 2 ** zoom;
+  const origin = { x: centre.x * s - w / 2, y: centre.y * s - h / 2 };
+  const wanted = new Map();
+  if (tiles) {
+    for (let x = Math.floor(origin.x / 256); x * 256 < origin.x + w; x++) {
+      for (let y = Math.max(0, Math.floor(origin.y / 256)); y * 256 < origin.y + h && y < n; y++) wanted.set(`${zoom}/${((x % n) + n) % n}/${y}`, { x: x * 256 - origin.x, y: y * 256 - origin.y });
+    }
+  }
+  for (const img of [...$("tiles").children]) if (!wanted.has(img.dataset.tile)) img.remove();
+  for (const [tile, at] of wanted) {
+    let img = $("tiles").querySelector(`[data-tile="${tile}"]`);
+    if (!img) {
+      img = new Image();
+      img.dataset.tile = tile;
+      img.alt = "";
+      img.onerror = () => { img.style.visibility = "hidden"; };
+      img.src = `${tiles}/${tile}.png`;
+      $("tiles").append(img);
+    }
+    img.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+  }
+  const marks = $("marks");
+  marks.replaceChildren();
+  const placed = points.map((p) => { const m = world(p); return { ...p, x: m.x * s - origin.x, y: m.y * s - origin.y }; });
+  if (route) make("polyline", { points: placed.map((p) => `${p.x},${p.y}`).join(" "), fill: "none", stroke: COLORS[1], "stroke-width": 4, "stroke-opacity": 0.6, "stroke-linejoin": "round", "stroke-linecap": "round" }, marks);
+  for (const p of placed) {
+    // Meters in a pixel shrink towards the poles
+    const r = (p.accuracy || 0) / ((40075016.7 * Math.cos((p.lat * Math.PI) / 180)) / s);
+    if (r > 14) make("circle", { cx: p.x, cy: p.y, r, fill: p.color, "fill-opacity": 0.12, stroke: p.color, "stroke-opacity": 0.4 }, marks);
+  }
+  for (const p of placed) {
+    make("circle", { cx: p.x, cy: p.y, r: 13, fill: p.color, stroke: "#fff", "stroke-width": 2.5 }, marks);
+    make("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", fill: "#fff", "font-size": 12, "font-weight": 600 }, marks, p.label);
+  }
+}
+
+const zoomBy = (d) => { zoom = Math.min(18, Math.max(2, zoom + d)); draw(); };
+$("zoom").children[0].onclick = () => zoomBy(1);
+$("zoom").children[1].onclick = () => zoomBy(-1);
+let drag = null;
+$("map").onpointerdown = (e) => { if (e.target.closest("button")) return; drag = { x: e.clientX, y: e.clientY, centre }; $("map").setPointerCapture(e.pointerId); };
+$("map").onpointermove = (e) => { if (!drag) return; centre = { x: drag.centre.x - (e.clientX - drag.x) / size(), y: drag.centre.y - (e.clientY - drag.y) / size() }; draw(); };
+$("map").onpointerup = $("map").onpointercancel = () => { drag = null; };
+
+// ---- What the tools answered. Names and places are other people's text: only ever textContent
+const clock = (at) => String(at || "").slice(11, 16);
+const ago = (m) => (m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`);
+
+function row(label, color, title, details, point) {
+  const li = document.createElement("li"), dot = document.createElement("span"), text = document.createElement("div"), more = document.createElement("div");
+  dot.className = "dot";
+  dot.style.background = color;
+  dot.textContent = label;
+  text.textContent = title;
+  more.className = "muted";
+  more.textContent = details.filter(Boolean).join(" · ");
+  text.append(more);
+  li.append(dot, text);
+  if (point) {
+    li.dataset.at = "";
+    li.onclick = () => { centre = world(point); zoom = Math.max(zoom, 16); draw(); };
+  }
+  $("list").append(li);
+}
+
+function show(result) {
+  const data = result.structuredContent || {};
+  tiles = (result._meta || {})["xplora/tiles"] || "";
+  points = [];
+  $("list").replaceChildren();
+  route = Array.isArray(data.stays);
+  for (const [i, c] of (Array.isArray(data.children) ? data.children : []).entries()) {
+    const p = c.position, color = COLORS[i % COLORS.length], name = String(c.child || "?"), label = name.slice(0, 1).toUpperCase();
+    const point = p && { lat: p.lat, lng: p.lng, accuracy: p.accuracyMeters, color, label };
+    if (point) points.push(point);
+    const place = p && (p.safeZone || p.address || (p.nearestSafeZone && `${p.nearestSafeZone.distanceMeters} m from ${p.nearestSafeZone.name}`));
+    const school = c.schoolMode && c.schoolMode.activeNow && `school mode until ${c.schoolMode.until}`;
+    const battery = c.watch && c.watch.batteryPercent !== undefined && `battery ${c.watch.batteryPercent}%`;
+    row(label, color, place ? `${name}: ${place}` : name, p ? [ago(p.minutesAgo), p.accuracyMeters && `within ${p.accuracyMeters} m`, battery, school] : ["no known position", battery, school], point);
+  }
+  for (const [i, s] of (route ? data.stays : []).entries()) {
+    const point = { lat: s.lat, lng: s.lng, color: COLORS[1], label: String(i + 1) };
+    points.push(point);
+    row(point.label, point.color, s.near || s.address || "Somewhere else", [clock(s.from) === clock(s.to) ? clock(s.from) : `${clock(s.from)}–${clock(s.to)}`], point);
+  }
+  $("map").hidden = !points.length;
+  $("note").hidden = Boolean($("list").children.length);
+  $("note").textContent = result.isError ? "There's nothing to show: see the answer." : route ? "No positions that day." : "No positions.";
+  if (points.length) { fit(); draw(); }
+}
+
+// ---- MCP Apps: JSON-RPC with the assistant around this frame
+const send = (message) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+const context = (c) => { if (c && c.theme) document.documentElement.dataset.theme = c.theme; };
+addEventListener("message", ({ source, data }) => {
+  if (source !== parent || !data || data.jsonrpc !== "2.0") return;
+  if (data.id === "init" && data.result) {
+    context(data.result.hostContext);
+    send({ method: "ui/notifications/initialized", params: {} });
+  } else if (data.method === "ui/notifications/tool-result") show(data.params || {});
+  else if (data.method === "ui/notifications/tool-cancelled") $("note").textContent = "Cancelled.";
+  else if (data.method === "ui/notifications/host-context-changed") context(data.params);
+  else if (data.method && data.id !== undefined) send(data.method === "ping" || data.method === "ui/resource-teardown" ? { id: data.id, result: {} } : { id: data.id, error: { code: -32601, message: "Not supported" } });
+});
+new ResizeObserver(() => {
+  if (points.length) draw();
+  send({ method: "ui/notifications/size-changed", params: { width: document.documentElement.scrollWidth, height: Math.ceil(document.body.getBoundingClientRect().height) } });
+}).observe(document.body);
+send({ id: "init", method: "ui/initialize", params: { appInfo: { name: "xplora-mcp-app", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" } });
+</script>
+</html>

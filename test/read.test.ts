@@ -31,7 +31,7 @@ describe("Xplora's answers", () => {
       { from: "you", text: "hi" },
       { from: "Granny", text: "hello" },
       { from: "Aino", kind: "deleted" },
-      { from: "Aino", kind: "sticker", sticker: "sticker 1999" },
+      { from: "Aino", kind: "sticker", text: "a sticker this server has no emoji for (number 1999)" },
     ]);
     expect(JSON.stringify(read.messages({ list }, aino, "me", HELSINKI))).not.toContain("gone");
   });
@@ -39,6 +39,11 @@ describe("Xplora's answers", () => {
   it("tell answered calls from the others", () => {
     const answered = (data: object) => (read.notifications({ list: [{ type: "CALL_LOG", create: 1, data }] }, [], HELSINKI)[0] as { answered?: boolean }).answered;
     expect([answered({ duration: 40, call_mode: 0, call_mode_detail: 1 }), answered({ duration: 12 }), answered({ duration: 0, call_mode: 2, call_mode_detail: 50 }), answered({ duration: 0 }), answered({ duration: 7, call_mode_detail: 50 }), answered({ duration: 7, call_mode: 2 })]).toEqual([true, true, false, false, false, false]);
+  });
+
+  it("say who called, unless Xplora's number for it is new", () => {
+    const caller = (data: object) => (read.notifications({ list: [{ type: "CALL_LOG", create: 1, sender: { id: aino.uid }, data }] }, [aino], HELSINKI)[0] as { caller?: string }).caller;
+    expect([caller({ call_type: 1, call_name: "Granny" }), caller({ call_type: "2", call_name: "Granny" }), caller({ call_type: 2 }), caller({ call_type: 3, call_name: "Granny" }), caller({})]).toEqual([aino.name, "Granny", "the other side", undefined, undefined]);
   });
 
   it("round-trip silent times", () => {

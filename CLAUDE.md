@@ -4,12 +4,14 @@ A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloud
 
 ## Architecture
 
-- `src/index.ts`: OAuth (workers-oauth-provider, one provider per origin) around `/mcp`; routes `/`, `/authorize`, `/setup`, `/media/<sealed link>`, `/muse.md` (from `docs/muse.md`).
-- `src/server.ts`: the tools. Built per request, no state.
+- `src/index.ts`: OAuth (workers-oauth-provider, one provider per origin) around `/mcp`; routes `/`, `/authorize`, `/setup`, `/media/<sealed link>`, `/tiles/<sealed link>/z/x/y.png` (map images, from OpenStreetMap), `/muse.md` (from `docs/muse.md`).
+- `src/server.ts`: the tools that read, and the map resource. `src/changes.ts`: the tools that send or change. Built per request, no state.
+- `src/map.html`: the MCP Apps view of the tools that answer with places. One file, no library, `textContent` only: names come from other people.
+- `src/temporary.ts`: school mode for now and alarms that ring once. Xplora only has weekly ones, so the Durable Object's alarm removes them when they're over.
 - `src/account.ts`: the one Xplora sign-in and the short-lived answer cache; runs in the Durable Object `XploraVault` (`src/vault-do.ts`), instance "owner". Instance "keyring" holds the generated encryption key.
-- `src/vault.ts`: rate limits, PIN lockout, settings.
+- `src/vault.ts`: rate limits, PIN lockout.
 - `src/xplora/operations.ts`: the only requests the server can make. `src/xplora/api.ts`: HTTP, auth, errors. `src/xplora/read.ts`: lenient parsers.
-- `test/emulator/`: Xplora imitated, and checked against what a real account answered (`observed.json`). `test/e2e/`: the bundle wrangler would deploy, in Miniflare; any request that isn't to Xplora fails it.
+- `test/emulator/`: Xplora imitated, and checked against what a real account answered (`observed.json`). `test/e2e/`: the bundle wrangler would deploy, in Miniflare; any request that isn't to Xplora or for a map image fails it.
 - `scripts/probe.mts`: the owner runs it against the real account; it prints shapes only. Its questions are in `scripts/survey.mts`, which the emulator's test asks too.
 - `docs/xplora-api.md`: every operation known, and which never to call.
 
@@ -25,8 +27,8 @@ A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloud
 
 - Never log requests, tool arguments, answers, tokens or logins. Observability is off in `wrangler.jsonc`.
 - Real credentials never go into chat, the repo or logs. The owner enters them on `/setup` or in the probe. Tests never contact Xplora.
-- Xplora blocks heavy users (support named 3,000 requests an hour). Nothing polls on its own. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
-- Sending and changing are off until the owner turns them on, are never retried except after a refused token, and say so when the outcome is unknown.
+- Xplora blocks heavy users (support named 3,000 requests an hour). Nothing polls on its own; the only thing that runs unasked is removing what `src/temporary.ts` added. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
+- Every connected app can use every tool: no switch, and nothing tells the app to ask first, by the owner's choice. The connect page says so. Sending and changing are capped per hour, are never retried except after a refused token, and say so when the outcome is unknown.
 - The Durable Objects stay in the EU jurisdiction. Changing that, or their names, on a deployed server loses the login.
 - `E000004` means a dead token, a wrong password, a blocked account or a retired app key: don't claim to know which.
 

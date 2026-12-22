@@ -76,6 +76,18 @@ export const OPERATIONS = {
     query: "query contacts($uid: String) { contacts(uid: $uid) { contacts { id name countryPhoneNumber phoneNumber guardianType } } }",
     freshMs: 5 * MIN,
   },
+  zoneGroups: {
+    name: "SafeZoneGroups",
+    field: "safeZoneGroups",
+    query: "query SafeZoneGroups { safeZoneGroups(status: ENABLE) { id name status } }",
+    freshMs: 60 * MIN,
+  },
+  steps: {
+    name: "UserSteps",
+    field: "userSteps",
+    query: "query UserSteps($uid: String!, $tz: String, $date: Int!) { userSteps(uid: $uid, tz: $tz, date: $date) { day daySteps { key step } monthSteps { key step } timeSteps { key step } } }",
+    freshMs: 5 * MIN,
+  },
   image: media("FetchChatImage"),
   voice: media("FetchChatVoice"),
   mp3: media("FetchChatMp3"),
@@ -85,6 +97,58 @@ export const OPERATIONS = {
     name: "SendChatText",
     field: "sendChatText",
     query: "mutation SendChatText($uid: String!, $text: String!) { sendChatText(uid: $uid, text: $text) }",
+    acts: true,
+  },
+  sendSticker: {
+    name: "SendChatEmoticon",
+    field: "sendChatEmoticon",
+    query: "mutation SendChatEmoticon($uid: String!, $emoticonId: ChatEmoticonType!) { sendChatEmoticon(uid: $uid, emoticonId: $emoticonId) }",
+    acts: true,
+  },
+  markRead: {
+    name: "setReadChatMsg",
+    field: "setReadChatMsg",
+    query: "mutation setReadChatMsg($uid: String!, $msgId: String, $id: String) { setReadChatMsg(uid: $uid, msgId: $msgId, id: $id) }",
+    acts: true,
+  },
+  addSafeZone: {
+    name: "AddSafeZone",
+    field: "addSafeZone",
+    query:
+      "mutation AddSafeZone($uid: String!, $groupId: String!, $name: String!, $lat: String!, $lng: String!, $rad: Int!, $address: String!) { addSafeZone(uid: $uid, groupId: $groupId, name: $name, lat: $lat, lng: $lng, rad: $rad, address: $address) { id } }",
+    acts: true,
+  },
+  changeSafeZone: {
+    name: "modifySafeZone",
+    field: "modifySafeZone",
+    query:
+      "mutation modifySafeZone($zoneId: String!, $name: String, $lat: String, $lng: String, $rad: Int, $address: String) { modifySafeZone(zoneId: $zoneId, name: $name, lat: $lat, lng: $lng, rad: $rad, address: $address) }",
+    acts: true,
+  },
+  removeSafeZone: {
+    name: "RemoveSafeZone",
+    field: "removeSafeZone",
+    query: "mutation RemoveSafeZone($zoneId: String!) { removeSafeZone(zoneId: $zoneId) }",
+    acts: true,
+  },
+  addAlarm: {
+    name: "AddAlarm",
+    field: "addAlarm",
+    query:
+      "mutation AddAlarm($uid: String!, $name: String, $occurMin: Int!, $start: Int!, $weekRepeat: String!, $timeZone: String) { addAlarm(uid: $uid, name: $name, occurMin: $occurMin, start: $start, weekRepeat: $weekRepeat, timeZone: $timeZone) { id } }",
+    acts: true,
+  },
+  changeAlarm: {
+    name: "ModifyAlarm",
+    field: "modifyAlarm",
+    query:
+      "mutation ModifyAlarm($alarmId: String!, $name: String, $occurMin: Int, $start: Int, $weekRepeat: String, $status: NormalStatus, $timeZone: String) { modifyAlarm(alarmId: $alarmId, name: $name, occurMin: $occurMin, start: $start, weekRepeat: $weekRepeat, status: $status, timeZone: $timeZone) }",
+    acts: true,
+  },
+  removeAlarm: {
+    name: "RemoveAlarm",
+    field: "removeAlarm",
+    query: "mutation RemoveAlarm($alarmId: String!) { removeAlarm(alarmId: $alarmId) }",
     acts: true,
   },
   addSilentTime: {

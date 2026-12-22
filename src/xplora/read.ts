@@ -3,7 +3,7 @@
  * models, and numbers arrive as strings too, so everything is read leniently
  * and left out when it's missing.
  */
-import { localTime } from "../time.js";
+import { localTime, weekday } from "../time.js";
 import { epochMs } from "./api.js";
 
 type Raw = Record<string, any>;
@@ -32,6 +32,7 @@ export function children(devices: unknown): Child[] {
 }
 
 export interface Zone {
+  id: string;
   name: string;
   lat: number;
   lng: number;
@@ -42,8 +43,14 @@ export interface Zone {
 export function zones(raw: unknown): Zone[] {
   return list(raw).flatMap((z) => {
     const [lat, lng] = [num(z["lat"]), num(z["lng"])];
-    return lat === undefined || lng === undefined ? [] : [compact({ name: str(z["name"]) ?? "Unnamed zone", lat, lng, radiusMeters: num(z["rad"]), address: str(z["address"]) })];
+    return lat === undefined || lng === undefined ? [] : [compact({ id: String(z["id"]), name: str(z["name"]) ?? "Unnamed zone", lat, lng, radiusMeters: num(z["rad"]), address: str(z["address"]) })];
   });
+}
+
+/** Xplora wants a group for a new zone: the one with the zone's name, else the first. */
+export function zoneGroup(raw: unknown, name: string): string | undefined {
+  const groups = list(raw);
+  return str((groups.find((g) => str(g["name"])?.toLowerCase() === name.toLowerCase()) ?? groups[0])?.["id"]);
 }
 
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -104,6 +111,9 @@ export function watch(child: Child) {
   });
 }
 
+/** One day's; null when Xplora doesn't know. */
+export const steps = (raw: unknown): number | null => num((raw as Raw | null)?.["day"]) ?? null;
+
 export interface Stay {
   from: string;
   to: string;
@@ -142,7 +152,12 @@ export function stays(history: unknown, zones: Zone[], timeZone: string, day: st
 }
 
 /** The app's stickers, 1001 onwards, as the closest emoji */
-const STICKERS = "😄 😏 😘 😅 😂 😭 😍 😎 😜 😳 🥱 👏 😡 👍 😊 😓 🍧 😮 😴 🎁 😒 ☺️ 😥 🌹".split(" ");
+export const STICKERS = "😄 😏 😘 😅 😂 😭 😍 😎 😜 😳 🥱 👏 😡 👍 😊 😓 🍧 😮 😴 🎁 😒 ☺️ 😥 🌹".split(" ");
+
+function sticker(id: unknown): string {
+  const number = /\d{4}/.exec(String(id ?? ""))?.[0];
+  return STICKERS[Number(number) - 1001] ?? `a sticker this server has no emoji for (number ${number ?? "missing"})`;
+}
 
 function payload(entry: Raw): Raw {
   const d = entry["data"];
@@ -165,8 +180,8 @@ export interface Message {
   at?: string;
   from: string;
   kind: string;
+  /** What was written, or the sticker as an emoji */
   text?: string;
-  sticker?: string;
   /** For xplora_open_media */
   messageId?: string;
   seconds?: number;
@@ -183,19 +198,27 @@ export function messages(chats: unknown, child: Child, me: string, timeZone: str
       const type = String(m["type"] ?? "").toUpperCase();
       const sender = str(m["sender"]?.id);
       const media = MEDIA[type as keyof typeof MEDIA];
-      const sticker = type === "EMOTICON" ? /(\d{4})/.exec(String(d["emoticon_id"] ?? d["emoji_id"] ?? ""))?.[1] : undefined;
+      // Newer watches put a text of their own beside a sticker, which says nothing about it
+      const text = type === "EMOTICON" ? sticker(d["emoticon_id"] ?? d["emoji_id"]) : (str(d["text"]) ?? str(d["Text"]));
       const deleted = Number(d["delete_flag"]) === 1;
       return compact({
         at: tm ? localTime(tm, timeZone) : undefined,
         from: sender === me ? "you" : sender === child.uid ? child.name : (str(d["sender_name"]) ?? "someone else"),
         kind: deleted ? "deleted" : (media ?? (type === "EMOTICON" ? "sticker" : type.toLowerCase() || "unknown")),
-        text: deleted ? undefined : (str(d["text"]) ?? str(d["Text"])),
-        sticker: sticker ? (STICKERS[Number(sticker) - 1001] ?? `sticker ${sticker}`) : undefined,
+        text: deleted ? undefined : text,
         messageId: media && !deleted ? str(m["msgId"]) : undefined,
         seconds: media ? num(d["duration"]) : undefined,
         unread: sender !== me && Number(m["readFlag"]) === UNREAD ? (true as const) : undefined,
       });
     });
+}
+
+/** What the child sent that's still unread, oldest first. */
+export function unreadIds(chats: unknown, child: Child): string[] {
+  return list((chats as Raw | null)?.["list"])
+    .filter((m) => str(m["sender"]?.id) === child.uid && Number(m["readFlag"]) === UNREAD)
+    .sort((a, b) => (epochMs(a["create"]) ?? 0) - (epochMs(b["create"]) ?? 0))
+    .flatMap((m) => str(m["msgId"]) ?? []);
 }
 
 const EVENTS: Record<string, string> = {
@@ -220,13 +243,15 @@ export function notifications(feed: unknown, kids: Child[], timeZone: string) {
       const [lat, lng] = [num(d["lat"]), num(d["lng"])];
       const seconds = num(d["duration"]);
       const [mode, detail] = [num(d["call_mode"]), num(d["call_mode_detail"])];
+      const child = (kids.find((k) => k.uid === about[0]) ?? kids.find((k) => k.uid === about[1]))?.name;
       return compact({
         at: tm ? localTime(tm, timeZone) : undefined,
-        child: (kids.find((k) => k.uid === about[0]) ?? kids.find((k) => k.uid === about[1]))?.name,
+        child,
         event: EVENTS[type] ?? (type.toLowerCase().replaceAll("_", " ") || "unknown"),
         ...(type === "CALL_LOG" && {
-          // Who called isn't said: which call_type means what is still a guess
           with: str(d["call_name"]),
+          // The sender is the child either way
+          caller: { 1: child ?? "the child", 2: str(d["call_name"]) ?? "the other side" }[Number(d["call_type"])],
           number: str(d["call_number"]),
           seconds,
           answered: !(detail === 50 || mode === 2 || seconds === 0),
@@ -266,7 +291,7 @@ export function silentTimes(raw: unknown) {
 export function schoolMode(raw: unknown, timeZone: string, now: number) {
   if (!Array.isArray(raw)) return undefined;
   const local = localTime(now, timeZone);
-  const today = new Date(`${local.slice(0, 10)}T00:00Z`).getUTCDay();
+  const today = weekday(local.slice(0, 10));
   const at = minutes(local.slice(11, 16));
   const on = list(raw).filter((s) => s["status"] === "ENABLE");
   let until = 0;
@@ -285,7 +310,7 @@ export function schoolMode(raw: unknown, timeZone: string, now: number) {
 }
 
 export function alarms(raw: unknown) {
-  return list(raw).map((a) => compact({ at: clock(a["occurMin"]) ?? clock(a["start"]), days: days(a["weekRepeat"]), on: a["status"] === "ENABLE", name: str(a["name"]) }));
+  return list(raw).map((a) => compact({ id: String(a["id"]), at: clock(a["occurMin"]) ?? clock(a["start"]), days: days(a["weekRepeat"]), on: a["status"] === "ENABLE", name: str(a["name"]) }));
 }
 
 export function contacts(raw: unknown) {

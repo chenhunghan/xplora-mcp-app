@@ -1,7 +1,7 @@
 /** Xplora's API imitated. What's seen from the real one and what's assumed: README.md beside this. */
 import { createHash } from "node:crypto";
 import { buildSchema, executeSync, GraphQLError, NoSchemaIntrospectionCustomRule, parse, specifiedRules, validate } from "graphql";
-import { family, olderChat, PARENT, type Entry, type Fix, type Kid } from "./family.ts";
+import { family, olderChat, PARENT, ringing, type Entry, type Fix, type Kid } from "./family.ts";
 import { SCHEMA } from "./schema.ts";
 
 export const EMAIL = "parent@example.com";
@@ -54,6 +54,8 @@ export class XploraEmulator {
   /** Calls and alerts of all watches, newest first */
   feed: Entry[];
   private tokens = new Map<string, number>();
+  /** From an older watch */
+  private zoneRemovedAt = 0;
   private located: { kid: Kid; at: number }[] = [];
   private now: () => number;
 
@@ -64,6 +66,11 @@ export class XploraEmulator {
 
   count(name: string): number {
     return this.asked.filter((a) => a.name === name).length;
+  }
+
+  /** A call nobody answers: the parent rings the watch, or the child rings the parent. */
+  ring(kid: Kid, childCalled: boolean): void {
+    this.feed.unshift(ringing(kid, Math.floor(this.now() / 1000), childCalled));
   }
 
   /** Every token stops working, as when Xplora ends a sign-in. */
@@ -143,11 +150,25 @@ export class XploraEmulator {
       if (!kid(a.uid)?.chats.some((c) => c.msgId === a.msgId && types.includes(c.type))) throw new Refusal("E100008", "The message could not be retrieved");
       return FILES[content];
     };
-    const silent = (id: string) => {
-      const all = this.kids.flatMap((k) => k.silent);
-      const found = all.find((t) => t.id === id);
+    const one = <T extends { id: string }>(lists: T[][], id: string): T => {
+      const found = lists.flat().find((t) => t.id === id);
       if (!found) throw new Refusal(FAILED.code, FAILED.message);
       return found;
+    };
+    const silent = (id: string) => one(this.kids.map((k) => k.silent), id);
+    const zone = (id: string) => one(this.kids.map((k) => k.zones), id);
+    const alarm = (id: string) => one(this.kids.map((k) => k.alarms), id);
+    const newId = (what: string) => `${what}-${this.asked.length}-new`;
+    const known = (uid: string) => {
+      const k = kid(uid);
+      if (!k) throw new Refusal(FAILED.code, FAILED.message);
+      return k;
+    };
+    const send = (uid: string, type: string, content: Record<string, unknown>) => {
+      const k = known(uid);
+      const sent = olderChat(k, type, Math.floor(this.now() / 1000), content, true);
+      k.chats.unshift(sent);
+      return sent.msgId;
     };
     return {
       deviceList: () => this.kids.map((k) => this.watch(k)),
@@ -176,15 +197,58 @@ export class XploraEmulator {
       fetchChatMp3: file("voice", "MP3"),
       fetchChatShortVideo: file("video", "SHORT_VIDEO"),
       fetchChatShortVideoCover: file("cover", "SHORT_VIDEO"),
-      sendChatText: ({ uid, text }: { uid: string; text: string }) => {
-        const k = kid(uid);
-        if (!k) throw new Refusal(FAILED.code, FAILED.message);
-        const sent = olderChat(k, "TEXT", Math.floor(this.now() / 1000), { text }, true);
-        k.chats.unshift(sent);
-        return sent.msgId;
+      safeZoneGroups: () => [{ id: "group-1", name: "Home", status: "ENABLE" }, { id: "group-2", name: "School", status: "ENABLE" }],
+      reminders: () => [],
+      userSteps: ({ uid, tz, date }: { uid: string; tz?: string; date: number }) => {
+        const k = known(uid);
+        const day = dayIn(date * 1000, tz ?? "UTC");
+        const step = day === dayIn(this.now(), tz ?? "UTC") ? k.steps : (k.pastSteps[day] ?? 0);
+        return { day: step, daySteps: [{ key: day, step }], monthSteps: [{ key: day.slice(0, 7), step }], timeSteps: [{ key: `${day}T12`, step }] };
+      },
+      sendChatText: ({ uid, text }: { uid: string; text: string }) => send(uid, "TEXT", { text }),
+      sendChatEmoticon: ({ uid, emoticonId }: { uid: string; emoticonId: string }) => send(uid, "EMOTICON", { emoticon_id: emoticonId.slice(1) }),
+      setReadChatMsg: ({ uid, msgId }: { uid: string; msgId?: string }) => {
+        const found = kid(uid)?.chats.find((c) => c.msgId === msgId);
+        if (found?.readFlag === 2) Object.assign(found, { readFlag: 1, markedAt: this.now() });
+        return found ? 1 : 0;
+      },
+      addSafeZone: ({ uid, name, lat, lng, rad, address }: { uid: string; name: string; lat: string; lng: string; rad: number; address: string }) => {
+        if (rad < 300) throw new Refusal(FAILED.code, FAILED.message);
+        if (known(uid).model === "older" && this.now() - this.zoneRemovedAt < 60_000) throw new Refusal("E200011", "failed.");
+        const added = { id: newId("zone"), name, lat, lng, rad, address };
+        known(uid).zones.push(added);
+        return added;
+      },
+      modifySafeZone: ({ zoneId, ...changes }: { zoneId: string; rad?: number }) => {
+        if ((changes.rad ?? 300) < 300) throw new Refusal(FAILED.code, FAILED.message);
+        Object.assign(zone(zoneId), changes);
+        return 1;
+      },
+      removeSafeZone: ({ zoneId }: { zoneId: string }) => {
+        const found = zone(zoneId);
+        if (this.kids.some((k) => k.model === "older" && k.zones.includes(found))) this.zoneRemovedAt = this.now();
+        for (const k of this.kids) k.zones = k.zones.filter((z) => z !== found);
+        return 1;
+      },
+      addAlarm: ({ uid, name, occurMin, weekRepeat }: { uid: string; name?: string; occurMin: number; weekRepeat: string }) => {
+        const added = { id: newId("alarm"), name: name ?? "", occurMin, start: Math.floor(this.now() / 1000), weekRepeat, status: "ENABLE" as const };
+        known(uid).alarms.push(added);
+        return added;
+      },
+      modifyAlarm: ({ alarmId, timeZone: _timeZone, start, ...changes }: { alarmId: string; timeZone?: string; start?: number }) => {
+        const found = alarm(alarmId);
+        const edits = Object.keys(changes).some((field) => field !== "status");
+        if (edits && this.kids.some((k) => k.model === "older" && k.alarms.includes(found))) throw new Refusal("E100000", "failed.");
+        Object.assign(found, changes, start && start > 1440 && { start });
+        return 1;
+      },
+      removeAlarm: ({ alarmId }: { alarmId: string }) => {
+        const found = alarm(alarmId);
+        for (const k of this.kids) k.alarms = k.alarms.filter((x) => x !== found);
+        return 1;
       },
       addSilentTime: ({ uid, start, end, weekRepeat, description }: { uid: string; start: number; end: number; weekRepeat: string; description?: string }) => {
-        const added = { id: `silent-${this.asked.length}-new`, start, end, weekRepeat, description: description ?? "", status: "ENABLE" as const };
+        const added = { id: newId("silent"), start, end, weekRepeat, description: description ?? "", status: "ENABLE" as const };
         kid(uid)?.silent.push(added);
         return added;
       },
@@ -209,7 +273,7 @@ export class XploraEmulator {
       guardianType: "FIRST",
       onlineStatus: k.reachable ? "ONLINE" : "OFFLINE",
       battery: k.battery,
-      unreadChatMessageCount: k.chats.filter((c) => c.readFlag === 2).length,
+      unreadChatMessageCount: k.chats.filter((c) => c.readFlag === 2 || this.now() - (c.markedAt ?? 0) < 60_000).length,
       stepsInfo: { todaysSteps: k.steps },
       user: { id: k.id, name: k.name },
       location: { ...this.fix(k.position), rad: 42, isInSafeZone: Boolean(k.inZone), safeZoneLabel: k.inZone, battery: k.battery, isCharging: false },

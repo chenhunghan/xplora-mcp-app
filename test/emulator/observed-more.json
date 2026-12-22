@@ -1,0 +1,260 @@
+{
+ "a call from the watch nobody answered": [
+  "1/2/50 no talk, from the child"
+ ],
+ "a call the watch didn't answer": [
+  "2/2/21 no talk, from the child"
+ ],
+ "after marking it": {
+  "it is read": true,
+  "others stayed unread": true,
+  "the watch's unread count fell by one": false
+ },
+ "mark a message read": {
+  "answer": "number",
+  "status": 200
+ },
+ "newest chat after the sticker by type": {
+  "EMOTICON": {
+   "fields": {
+    "duration": "number",
+    "emoticon_id": "9999",
+    "file_data": "empty text",
+    "file_direct": "empty text",
+    "file_key": "empty text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "empty text",
+    "sender": "number as text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "empty text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "empty text",
+    "thumbnail_key": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "order": "too few to tell"
+ },
+ "safe zone groups": {
+  "answer": {},
+  "items": {
+   "id": "text",
+   "name": "text",
+   "status": "string ENABLE"
+  },
+  "status": 200
+ },
+ "send a sticker": {
+  "answer": "number as text",
+  "status": 200
+ },
+ "watch 1 a safe zone test": "nothing was added",
+ "watch 1 a silent time past midnight after removing it": "gone",
+ "watch 1 a silent time past midnight as added": {
+  "end": 2,
+  "start": 1438,
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 add a safe zone": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 1 add a silent time past midnight": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 1 add an alarm": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 1 an alarm after removing it": "gone",
+ "watch 1 an alarm after: change only its time": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm after: switch it off": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "DISABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm as added": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 1 an alarm: change only its time": {
+  "answer": "null",
+  "codes": [
+   "E100000"
+  ],
+  "status": 200
+ },
+ "watch 1 an alarm: switch it off": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 reminders": {
+  "items": {},
+  "status": 200
+ },
+ "watch 1 remove a silent time past midnight": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 remove an alarm": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 1 steps 40 days ago": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 1 steps a week ago": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 1 steps today": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 1 steps yesterday": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 1 steps, how the parts relate": {
+  "a week ago differs from yesterday": true,
+  "the asked day is among the days": true,
+  "the hours add up to the day": true,
+  "today's day is the watch's count": true
+ },
+ "watch 2 a safe zone test": "nothing was added",
+ "watch 2 a silent time past midnight after removing it": "gone",
+ "watch 2 a silent time past midnight as added": {
+  "end": 2,
+  "start": 1438,
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 add a safe zone": {
+  "answer": "null",
+  "codes": [
+   "E000001"
+  ],
+  "status": 200
+ },
+ "watch 2 add a silent time past midnight": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 2 add an alarm": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "watch 2 an alarm after removing it": "gone",
+ "watch 2 an alarm after: change only its time": {
+  "name": "Test",
+  "occurMin": 181,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm after: switch it off": {
+  "name": "Test",
+  "occurMin": 181,
+  "start": "an epoch time",
+  "status": "DISABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm as added": {
+  "name": "Test",
+  "occurMin": 180,
+  "start": "an epoch time",
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "watch 2 an alarm: change only its time": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 an alarm: switch it off": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 reminders": {
+  "items": {},
+  "status": 200
+ },
+ "watch 2 remove a silent time past midnight": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 remove an alarm": {
+  "answer": "number",
+  "status": 200
+ },
+ "watch 2 steps 40 days ago": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 2 steps a week ago": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 2 steps today": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 2 steps yesterday": {
+  "answer": {
+   "day": "number"
+  },
+  "status": 200
+ },
+ "watch 2 steps, how the parts relate": {
+  "a week ago differs from yesterday": true,
+  "the asked day is among the days": true,
+  "the hours add up to the day": true,
+  "today's day is the watch's count": true
+ }
+}
