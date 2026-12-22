@@ -14,6 +14,8 @@ Answers every request this server can make, for a made-up family. The end-to-end
 - A message that doesn't exist: `E100008`. A child that doesn't exist: an empty list, no error.
 - Changing one field of a silent time keeps the others. Changing, switching and removing answer with a number, adding with the new entry, and sending with the message's id.
 - A watch asked where it is had a new position 10 seconds later.
+- The app calls silent times school mode. With all of them switched off, it showed school mode as off.
+- `weekRepeat` starts on Sunday: read that way, the days were the app's.
 - Reading chats and opening media leaves the unread count alone.
 - Unanswered calls had `call_mode` 2, `call_mode_detail` 50, duration 0 and `call_type` 1.
 
@@ -21,7 +23,7 @@ Answers every request this server can make, for a made-up family. The end-to-end
 
 - What the newer watch does with `offset`: here it ignores it.
 - Which `call_type` means the child called. The tools don't say who called until that's known.
-- That `weekRepeat` starts on Sunday, and what stickers look like (from community clients).
+- What stickers look like (from community clients).
 - Safe zones: the real account has none, so the fields are the community's.
 - Audio files other than voice messages.
 - The number changes answer with (1 here), and what a change to something that doesn't exist answers.

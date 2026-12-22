@@ -65,6 +65,19 @@ describe("where the kids are", () => {
     expect((await call("xplora_where")).data["children"]).toMatchObject([{ position: { safeZone: "School" } }, { position: { nearestSafeZone: { name: "Home", distanceMeters: 1112 } } }]);
   });
 
+  it("says whether school mode is on, and leaves it out when Xplora doesn't", async () => {
+    Object.assign(kid("Eero").silent[0]!, { start: 0, end: 1440, weekRepeat: "1111111", status: "ENABLE" });
+    const children = async () => (await call("xplora_where")).data["children"];
+    expect(await children()).toMatchObject([{ schoolMode: { switchedOn: false, activeNow: false } }, { schoolMode: { switchedOn: true, activeNow: true, until: "00:00" } }]);
+    expect((await call("xplora_watch_settings", { child: "Eero" })).data).toMatchObject({ schoolMode: { activeNow: true }, silentTimes: [{ on: true }] });
+    f.clock.now += 61_000;
+    f.xplora.failNext = (name) => (name === "SlientTimes" ? "drop" : undefined);
+    const without = await children();
+    expect(without).toHaveLength(2);
+    expect(without[0]).toMatchObject({ child: "Aino", position: { lat: 60.17 } });
+    expect(without[0]).not.toHaveProperty("schoolMode");
+  });
+
   it("finds a child by part of the name, and says who there is otherwise", async () => {
     expect((await call("xplora_where", { child: "ain" })).data["children"]).toHaveLength(1);
     expect((await call("xplora_where", { child: "Zoe" })).text).toContain("Aino, Eero");

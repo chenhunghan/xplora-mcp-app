@@ -36,7 +36,7 @@ A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloud
 
 Also seen: the web app key signs in without signing the phone out, and tokens last 35 days.
 
-Not known until the first deploy: whether Xplora accepts requests from Cloudflare's addresses, and whether the free plan accepts the EU jurisdiction (`src/env.ts`). The placement in `wrangler.jsonc` works in the sibling wilma-mcp-app.
+Seen since the first deploy: Xplora accepts requests from Cloudflare's addresses, the EU jurisdiction (`src/env.ts`) works, and the Worker runs in Helsinki.
 
 ## Working here
 

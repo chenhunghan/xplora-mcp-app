@@ -28,12 +28,14 @@ Never ask for the PIN or the Xplora password in chat.
 
 Allow these; they only read:
 
-- `xplora_where`: where each child was last seen, with battery and steps
+- `xplora_where`: where each child was last seen, with battery, steps
+  and whether school mode is on
 - `xplora_location_history`: where a child was on one day
 - `xplora_messages`: the chat between the user and a child
 - `xplora_open_media`: a photo, voice message or video from that chat
 - `xplora_notifications`: calls, SOS, low battery, watch on or off
-- `xplora_watch_settings`: silent times, alarms, safe zones, contacts
+- `xplora_watch_settings`: school mode and its hours (silent times), alarms, safe
+  zones, contacts
 
 `xplora_locate_now` wakes the watch and uses its battery. Allow it if the user
 agrees, use it only when they ask where a child is right now, and never in a

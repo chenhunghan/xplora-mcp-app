@@ -258,6 +258,32 @@ export function silentTimes(raw: unknown) {
   return list(raw).map((s) => compact({ id: String(s["id"]), from: clock(s["start"]), to: clock(s["end"]), days: days(s["weekRepeat"]), on: s["status"] === "ENABLE", name: str(s["description"]) }));
 }
 
+/**
+ * School mode as the Xplora app calls it: worked out from the silent times,
+ * because Xplora doesn't say whether a watch is in it. `activeNow` is left out
+ * when a switched-on time can't be read.
+ */
+export function schoolMode(raw: unknown, timeZone: string, now: number) {
+  if (!Array.isArray(raw)) return undefined;
+  const local = localTime(now, timeZone);
+  const today = new Date(`${local.slice(0, 10)}T00:00Z`).getUTCDay();
+  const at = minutes(local.slice(11, 16));
+  const on = list(raw).filter((s) => s["status"] === "ENABLE");
+  let until = 0;
+  let unclear = false;
+  for (const s of on) {
+    const [start, end, repeat] = [num(s["start"]), num(s["end"]), String(s["weekRepeat"])];
+    if (start === undefined || end === undefined || start === end || !/^(?=.*1)[01]{7}$/.test(repeat)) {
+      unclear = true;
+      continue;
+    }
+    const overnight = end < start;
+    if (repeat[today] === "1" && at >= start && (overnight || at < end)) until = Math.max(until, overnight ? end + 1440 : end);
+    if (overnight && repeat[(today + 6) % 7] === "1" && at < end) until = Math.max(until, end);
+  }
+  return compact({ switchedOn: on.length > 0, activeNow: until ? true : unclear ? undefined : false, until: until ? clock(until > 1440 ? until - 1440 : until) : undefined });
+}
+
 export function alarms(raw: unknown) {
   return list(raw).map((a) => compact({ at: clock(a["occurMin"]) ?? clock(a["start"]), days: days(a["weekRepeat"]), on: a["status"] === "ENABLE", name: str(a["name"]) }));
 }

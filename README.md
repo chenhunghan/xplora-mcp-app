@@ -8,15 +8,15 @@ Unofficial: not affiliated with Xplora. It uses the private API behind Xplora's 
 
 | Tool | What it does |
 | --- | --- |
-| `xplora_where` | Each child's last known position, how old it is, safe zone, battery, steps |
+| `xplora_where` | Each child's last known position, how old it is, safe zone, battery, steps, and whether school mode is on |
 | `xplora_locate_now` | Asks the watch for a fresh position; takes up to about 35 seconds |
 | `xplora_location_history` | Where a child was on one day (Xplora keeps about 3) |
 | `xplora_messages` | Your chat with a child: texts, stickers, photos, voice, video |
 | `xplora_open_media` | Opens a photo in the chat; voice and video as a 10-minute link |
 | `xplora_notifications` | Calls (answered or not), SOS, low battery, watch on or off |
-| `xplora_watch_settings` | Silent times, alarms, safe zones, contacts |
+| `xplora_watch_settings` | School mode and its hours, alarms, safe zones, contacts |
 | `xplora_send_message` | Sends a text to a watch. Off until you turn it on |
-| `xplora_silent_time` | Adds, changes or removes a silent time. Off until you turn it on |
+| `xplora_silent_time` | Adds, changes, switches or removes school mode's hours. Off until you turn it on |
 
 Xplora only gives a parent's account its own chats. Messages between a child and other people can't be read.
 

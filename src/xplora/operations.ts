@@ -62,7 +62,7 @@ export const OPERATIONS = {
     name: "SlientTimes",
     field: "silentTimes",
     query: "query SlientTimes($uid: String!) { silentTimes(uid: $uid) { id start end weekRepeat description status } }",
-    freshMs: 5 * MIN,
+    freshMs: MIN,
   },
   alarms: {
     name: "Alarms",

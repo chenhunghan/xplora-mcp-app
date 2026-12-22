@@ -47,6 +47,39 @@ describe("Xplora's answers", () => {
   });
 });
 
+describe("school mode", () => {
+  const time = (start: unknown, end: unknown, weekRepeat: unknown, status = "ENABLE") => ({ start, end, weekRepeat, status });
+  /** 2026-12-22 is a Tuesday, two hours ahead of UTC */
+  const at = (day: number, hour: number, minute = 0) => Date.UTC(2026, 11, day, hour - 2, minute);
+  const school = [time(480, 840, "0111110")];
+  const nights = [time(1260, 420, "0000010")];
+
+  it("is active in its hours on its days", () => {
+    const when = (now: number) => read.schoolMode(school, HELSINKI, now);
+    expect(when(at(22, 8))).toEqual({ switchedOn: true, activeNow: true, until: "14:00" });
+    for (const off of [at(22, 7, 59), at(22, 14), at(20, 10), at(26, 10)]) expect(when(off)).toEqual({ switchedOn: true, activeNow: false });
+  });
+
+  it("goes on after midnight when it ends the next morning", () => {
+    const when = (now: number) => read.schoolMode(nights, HELSINKI, now);
+    for (const on of [at(25, 21), at(25, 23, 59), at(26, 0), at(26, 6, 59)]) expect(when(on)).toEqual({ switchedOn: true, activeNow: true, until: "07:00" });
+    for (const off of [at(25, 6), at(25, 20, 59), at(26, 7), at(26, 22)]) expect(when(off)).toMatchObject({ activeNow: false });
+    expect(read.schoolMode([time(1260, 420, "0000001")], HELSINKI, at(27, 3))).toMatchObject({ activeNow: true });
+  });
+
+  it("ends with the last of the times that overlap", () => {
+    expect(read.schoolMode([...school, time(600, 960, "1111111"), time("540", "1440", "0010000", "DISABLE")], HELSINKI, at(22, 11))).toMatchObject({ until: "16:00" });
+    expect(read.schoolMode([time("0", "1440", "1111111")], HELSINKI, at(22, 11))).toEqual({ switchedOn: true, activeNow: true, until: "00:00" });
+  });
+
+  it("is off when nothing is switched on, and says nothing it can't know", () => {
+    expect(read.schoolMode([time(480, 840, "1111111", "DISABLE")], HELSINKI, at(22, 11))).toEqual({ switchedOn: false, activeNow: false });
+    expect(read.schoolMode([], HELSINKI, at(22, 11))).toEqual({ switchedOn: false, activeNow: false });
+    for (const odd of [time(480, 840, "0000000"), time(null, 840, "1111111"), time(480, 480, "1111111"), time(480, 840, null)]) expect(read.schoolMode([odd], HELSINKI, at(22, 11))).toEqual({ switchedOn: true });
+    expect(read.schoolMode(null, HELSINKI, at(22, 11))).toBeUndefined();
+  });
+});
+
 describe("local time", () => {
   it("follows the clocks", () => {
     expect(localTime(Date.UTC(2026, 5, 1, 21, 30), HELSINKI)).toBe("2026-06-02T00:30+03:00");
