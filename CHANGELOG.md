@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.2.1...xplora-mcp-app-v0.3.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* sending and changing are always on. The switch in Setup is gone, so apps that are already connected can send messages and change the watches' settings, also where that was off. Whether an app asks first is up to the app. Disconnect the ones you don't want to have that in Setup.
+
+### Features
+
+* say who called whom ([dd70d2d](https://github.com/chenhunghan/xplora-mcp-app/commit/dd70d2d66ea8eb5d59225ba7b1ced78f326b8961))
+* school mode for now, alarms, safe zones, stickers, read marks, steps and a map ([dd70d2d](https://github.com/chenhunghan/xplora-mcp-app/commit/dd70d2d66ea8eb5d59225ba7b1ced78f326b8961))
+
+
+### Bug Fixes
+
+* name stickers by their emoji in a message's text ([dd70d2d](https://github.com/chenhunghan/xplora-mcp-app/commit/dd70d2d66ea8eb5d59225ba7b1ced78f326b8961))
+
 ## [0.2.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.2.0...xplora-mcp-app-v0.2.1) (2026-12-22)
 
 

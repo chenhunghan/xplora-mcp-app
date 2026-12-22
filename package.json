@@ -1,6 +1,6 @@
 {
   "name": "xplora-mcp-app",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Self-hosted remote MCP server for Xplora kids' watches, on Cloudflare Workers. Unofficial, not affiliated with Xplora.",
   "license": "MIT",
