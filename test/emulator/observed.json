@@ -1,0 +1,886 @@
+{
+ "add a silent time": {
+  "answer": {
+   "id": "text"
+  },
+  "status": 200
+ },
+ "after changing only its end": {
+  "end": 182,
+  "start": 180,
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "after removing it": "gone",
+ "after switching it off": {
+  "end": 182,
+  "start": 180,
+  "status": "DISABLE",
+  "weekRepeat": "1000000"
+ },
+ "as added": {
+  "end": 181,
+  "start": 180,
+  "status": "ENABLE",
+  "weekRepeat": "1000000"
+ },
+ "ask for a position": {
+  "answer": "boolean",
+  "status": 200
+ },
+ "calls by type/mode/detail": [
+  "1/2/50 no talk",
+  "1/undefined/undefined talked",
+  "2/0/1 talked",
+  "2/undefined/undefined talked"
+ ],
+ "change only its end": {
+  "answer": "number",
+  "status": 200
+ },
+ "chats past the end": {
+  "data": {
+   "chatsNew": "list of 0"
+  },
+  "errors": [],
+  "status": 200
+ },
+ "devices": {
+  "answer": {},
+  "items": {
+   "battery": "number",
+   "id": "text",
+   "location.addr": "empty text",
+   "location.battery": "number",
+   "location.isCharging": "boolean false",
+   "location.isInSafeZone": "boolean false",
+   "location.lat": "number as text",
+   "location.lng": "number as text",
+   "location.locateType": "string CELL or string WIFI",
+   "location.rad": "number",
+   "location.safeZoneLabel": "empty text",
+   "location.tm": "number",
+   "name": "text",
+   "onlineStatus": "string ONLINE",
+   "stepsInfo.todaysSteps": "number",
+   "unreadChatMessageCount": "number",
+   "user.id": "text",
+   "user.name": "text"
+  },
+  "status": 200
+ },
+ "fresh position after, seconds": "yes",
+ "full list from Xplora": {
+  "codes": [
+   "E000001"
+  ],
+  "messages": [
+   "failed."
+  ],
+  "status": 400
+ },
+ "history from before it's kept": {
+  "data": {
+   "locHistory": "list of 0"
+  },
+  "errors": [],
+  "status": 200
+ },
+ "image": {
+  "startsWith": "JPEG",
+  "status": 200
+ },
+ "made-up token": {
+  "data": {
+   "deviceList": "null"
+  },
+  "errors": [
+   {
+    "code": "E000004",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "Authentication failed."
+   }
+  ],
+  "status": 200
+ },
+ "missing variable": {
+  "data": "none",
+  "errors": [
+   {
+    "code": "E000001",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "failed."
+   }
+  ],
+  "status": 200
+ },
+ "newest chats after sending by type": {
+  "EMOTICON": {
+   "fields": {
+    "duration": "number",
+    "emoticon_id": "9999",
+    "file_data": "empty text",
+    "file_direct": "empty text",
+    "file_key": "empty text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "number as text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "empty text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "empty text",
+    "thumbnail_key": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "TEXT": {
+   "fields": {
+    "duration": "number",
+    "emoticon_id": "empty text",
+    "file_data": "empty text",
+    "file_direct": "empty text",
+    "file_key": "empty text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "empty text",
+    "sender": "number as text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "empty text",
+    "thumbnail_key": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "order": "newest first"
+ },
+ "no authorization": {
+  "data": {
+   "deviceList": "null"
+  },
+  "errors": [
+   {
+    "code": "E000004",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "Authentication failed."
+   }
+  ],
+  "status": 200
+ },
+ "notifications": {
+  "answer": {},
+  "items": {
+   "create": "number",
+   "data.address": "empty text or text",
+   "data.battery": "number",
+   "data.call_mode": "number 0 or number 2",
+   "data.call_mode_detail": "number 1 or number 50",
+   "data.call_name": "text",
+   "data.call_number": "number as text",
+   "data.call_time": "number",
+   "data.call_type": "number 1 or number 2",
+   "data.city": "empty text or text",
+   "data.content": "text",
+   "data.country_code": "empty text or text",
+   "data.country_name": "empty text or text",
+   "data.device_id": "text",
+   "data.duration": "number",
+   "data.emoticon_id": "empty text",
+   "data.file_data": "empty text",
+   "data.file_direct": "empty text",
+   "data.file_key": "empty text",
+   "data.group_name": "text",
+   "data.icon_data": "empty text",
+   "data.icon_direct": "empty text or text",
+   "data.icon_key": "empty text",
+   "data.is_charging": "boolean",
+   "data.lat": "number",
+   "data.lng": "number",
+   "data.locate_type": "text",
+   "data.msg_id": "text",
+   "data.msg_type": "text",
+   "data.poi": "empty text or text",
+   "data.province": "empty text or text",
+   "data.radius": "number",
+   "data.receiver": "text",
+   "data.receiver_name": "text",
+   "data.reciever": "number as text",
+   "data.sender": "text",
+   "data.sender_icon": "text",
+   "data.sender_name": "text",
+   "data.sub_type": "empty text or text",
+   "data.text": "empty text or text",
+   "data.thumbnail_data": "empty text",
+   "data.thumbnail_direct": "empty text",
+   "data.thumbnail_key": "empty text",
+   "data.time": "number",
+   "data.title": "text",
+   "data.tm": "number",
+   "data.voip": "number",
+   "id": "text",
+   "msgId": "number as text or text",
+   "readFlag": "number 1 or number 2",
+   "receiver.id": "text",
+   "sender.id": "text",
+   "type": "string CALL_LOG or string LOW_POWER or string POWER_OFF or string POWER_ON or string SOS"
+  },
+  "status": 200
+ },
+ "notifications by type": {
+  "CALL_LOG": {
+   "fields": {
+    "call_mode": "number 0 or number 2",
+    "call_mode_detail": "number 1 or number 50",
+    "call_name": "text",
+    "call_number": "number as text",
+    "call_time": "number",
+    "call_type": "number 1 or number 2",
+    "device_id": "text",
+    "duration": "number",
+    "group_name": "text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "number as text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "empty text",
+    "text": "empty text or text",
+    "time": "number",
+    "tm": "number",
+    "voip": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "LOW_POWER": {
+   "fields": {
+    "battery": "number",
+    "device_id": "text",
+    "group_name": "text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "is_charging": "boolean",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "empty text",
+    "text": "text",
+    "time": "number",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "POWER_OFF": {
+   "fields": {
+    "address": "empty text",
+    "battery": "number",
+    "city": "empty text",
+    "content": "text",
+    "country_code": "empty text",
+    "country_name": "empty text",
+    "device_id": "text",
+    "group_name": "text",
+    "lat": "number",
+    "lng": "number",
+    "locate_type": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "poi": "empty text",
+    "province": "empty text",
+    "radius": "number",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "title": "text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "POWER_ON": {
+   "fields": {
+    "address": "empty text",
+    "battery": "number",
+    "city": "empty text",
+    "content": "text",
+    "country_code": "empty text",
+    "country_name": "empty text",
+    "device_id": "text",
+    "duration": "number",
+    "emoticon_id": "empty text",
+    "file_data": "empty text",
+    "file_direct": "empty text",
+    "file_key": "empty text",
+    "group_name": "text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "lat": "number",
+    "lng": "number",
+    "locate_type": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "poi": "empty text",
+    "province": "empty text",
+    "radius": "number",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "number as text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "empty text",
+    "thumbnail_key": "empty text",
+    "time": "number",
+    "title": "text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "SOS": {
+   "fields": {
+    "address": "text",
+    "battery": "number",
+    "city": "text",
+    "country_code": "text",
+    "country_name": "text",
+    "device_id": "text",
+    "icon_data": "empty text",
+    "icon_direct": "empty text",
+    "icon_key": "empty text",
+    "lat": "number",
+    "lng": "number",
+    "locate_type": "text",
+    "poi": "text",
+    "province": "text",
+    "radius": "number",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "number as text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "order": "newest first"
+ },
+ "reading left the unread counts alone": true,
+ "remove it": {
+  "answer": "number",
+  "status": 200
+ },
+ "send a message": {
+  "answer": "number as text",
+  "status": 200
+ },
+ "silent times after adding": {
+  "answer": {},
+  "items": {
+   "description": "empty text",
+   "end": "number",
+   "id": "text",
+   "start": "number",
+   "status": "string DISABLE or string ENABLE",
+   "weekRepeat": "seven 0/1"
+  },
+  "status": 200
+ },
+ "silent times before": {
+  "answer": {},
+  "items": {
+   "description": "empty text",
+   "end": "number",
+   "id": "text",
+   "start": "number",
+   "status": "string DISABLE",
+   "weekRepeat": "seven 0/1"
+  },
+  "status": 200
+ },
+ "switch it off": {
+  "answer": "number",
+  "status": 200
+ },
+ "unknown child": {
+  "data": {
+   "safeZones": "list of 0"
+  },
+  "errors": [],
+  "status": 200
+ },
+ "unknown child's chats": {
+  "data": {
+   "chatsNew": "list of 0"
+  },
+  "errors": [],
+  "status": 200
+ },
+ "unknown field": {
+  "data": "none",
+  "errors": [
+   {
+    "code": "E000001",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "failed."
+   }
+  ],
+  "status": 400
+ },
+ "unknown message": {
+  "data": {
+   "fetchChatImage": "null"
+  },
+  "errors": [
+   {
+    "code": "E100008",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "The message could not be retrieved"
+   }
+  ],
+  "status": 200
+ },
+ "video": {
+  "startsWith": "ISO media, 3gp4",
+  "status": 200
+ },
+ "videoCover": {
+  "startsWith": "JPEG",
+  "status": 200
+ },
+ "voice": {
+  "startsWith": "AMR",
+  "status": 200
+ },
+ "watch 1 alarms": {
+  "answer": {},
+  "items": {
+   "id": "text",
+   "name": "text",
+   "occurMin": "number",
+   "start": "number",
+   "status": "string DISABLE or string ENABLE",
+   "weekRepeat": "seven 0/1"
+  },
+  "status": 200
+ },
+ "watch 1 chats": {
+  "answer": {
+   "remainingMsgs": "number"
+  },
+  "items": {
+   "create": "number",
+   "data.duration": "number",
+   "data.emoticon_id": "9999 or empty text",
+   "data.file_data": "empty text",
+   "data.file_direct": "empty text or text",
+   "data.file_key": "empty text",
+   "data.icon_data": "empty text",
+   "data.icon_direct": "text",
+   "data.icon_key": "empty text",
+   "data.receiver": "text",
+   "data.receiver_name": "text",
+   "data.reciever": "empty text or number as text",
+   "data.sender": "number as text or text",
+   "data.sender_icon": "text",
+   "data.sender_name": "text",
+   "data.text": "empty text",
+   "data.thumbnail_data": "empty text",
+   "data.thumbnail_direct": "empty text or text",
+   "data.thumbnail_key": "empty text",
+   "data.tm": "number",
+   "id": "text",
+   "msgId": "number as text",
+   "readFlag": "number 1",
+   "receiver.id": "text",
+   "sender.id": "text",
+   "type": "string EMOTICON or string IMAGE"
+  },
+  "status": 200
+ },
+ "watch 1 chats by type": {
+  "EMOTICON": {
+   "fields": {
+    "duration": "number",
+    "emoticon_id": "9999",
+    "file_data": "empty text",
+    "file_direct": "empty text",
+    "file_key": "empty text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "empty text or number as text",
+    "sender": "number as text or text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "empty text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "empty text",
+    "thumbnail_key": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "IMAGE": {
+   "fields": {
+    "duration": "number",
+    "emoticon_id": "empty text",
+    "file_data": "empty text",
+    "file_direct": "text",
+    "file_key": "empty text",
+    "icon_data": "empty text",
+    "icon_direct": "text",
+    "icon_key": "empty text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "reciever": "number as text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "text": "empty text",
+    "thumbnail_data": "empty text",
+    "thumbnail_direct": "text",
+    "thumbnail_key": "empty text",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "order": "newest first"
+ },
+ "watch 1 chats, 2 after skipping 1": "the second and third",
+ "watch 1 contacts": {
+  "answer": {},
+  "items": {
+   "countryPhoneNumber": "number as text",
+   "guardianType": "string FIRST or string NONE",
+   "id": "text",
+   "name": "text",
+   "phoneNumber": "number as text"
+  },
+  "status": 200
+ },
+ "watch 1 history order": "oldest first",
+ "watch 1 history today": {
+  "answer": {},
+  "items": {
+   "addr": "text",
+   "lat": "number as text",
+   "lng": "number as text",
+   "locateType": "string WIFI",
+   "rad": "number",
+   "tm": "number"
+  },
+  "status": 200
+ },
+ "watch 1 history yesterday": {
+  "answer": {},
+  "items": {
+   "addr": "text",
+   "lat": "number as text",
+   "lng": "number as text",
+   "locateType": "string WIFI",
+   "rad": "number",
+   "tm": "number"
+  },
+  "status": 200
+ },
+ "watch 1 history yesterday, all from that day": true,
+ "watch 1 safeZones": {
+  "answer": {},
+  "items": {},
+  "status": 200
+ },
+ "watch 1 silentTimes": {
+  "answer": {},
+  "items": {
+   "description": "empty text",
+   "end": "number",
+   "id": "text",
+   "start": "number",
+   "status": "string DISABLE",
+   "weekRepeat": "seven 0/1"
+  },
+  "status": 200
+ },
+ "watch 2 alarms": {
+  "answer": {},
+  "items": {},
+  "status": 200
+ },
+ "watch 2 chats": {
+  "answer": {
+   "remainingMsgs": "number"
+  },
+  "items": {
+   "create": "number",
+   "data.cover_key": "text",
+   "data.device_id": "text",
+   "data.duration": "number",
+   "data.emoticon_id": "9999",
+   "data.fcm_body_text": "text",
+   "data.file_key": "text",
+   "data.group_name": "text",
+   "data.image_key": "text",
+   "data.msg_id": "text",
+   "data.msg_type": "text",
+   "data.receiver": "text",
+   "data.receiver_name": "text",
+   "data.sender": "text",
+   "data.sender_icon": "text",
+   "data.sender_name": "text",
+   "data.sub_type": "text",
+   "data.text": "text",
+   "data.time": "number",
+   "data.tm": "number",
+   "data.video_key": "text",
+   "data.voice_key": "text",
+   "id": "text",
+   "msgId": "text",
+   "readFlag": "number 1 or number 2",
+   "receiver.id": "text",
+   "sender.id": "text",
+   "type": "string EMOTICON or string IMAGE or string SHORT_VIDEO or string TEXT or string VOICE"
+  },
+  "status": 200
+ },
+ "watch 2 chats by type": {
+  "EMOTICON": {
+   "fields": {
+    "device_id": "text",
+    "emoticon_id": "9999",
+    "group_name": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "IMAGE": {
+   "fields": {
+    "device_id": "text",
+    "file_key": "text",
+    "group_name": "text",
+    "image_key": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "SHORT_VIDEO": {
+   "fields": {
+    "cover_key": "text",
+    "device_id": "text",
+    "duration": "number",
+    "group_name": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "tm": "number",
+    "video_key": "text"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "TEXT": {
+   "fields": {
+    "device_id": "text",
+    "fcm_body_text": "text",
+    "group_name": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "tm": "number"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "VOICE": {
+   "fields": {
+    "device_id": "text",
+    "duration": "number",
+    "file_key": "text",
+    "group_name": "text",
+    "msg_id": "text",
+    "msg_type": "text",
+    "receiver": "text",
+    "receiver_name": "text",
+    "sender": "text",
+    "sender_icon": "text",
+    "sender_name": "text",
+    "sub_type": "text",
+    "text": "text",
+    "time": "number",
+    "tm": "number",
+    "voice_key": "text"
+   },
+   "payloadIs": [
+    "object"
+   ]
+  },
+  "order": "newest first"
+ },
+ "watch 2 chats, 2 after skipping 1": "something else (2)",
+ "watch 2 contacts": {
+  "answer": {},
+  "items": {
+   "countryPhoneNumber": "number as text",
+   "guardianType": "string FIRST or string NONE or string SECOND",
+   "id": "text",
+   "name": "text",
+   "phoneNumber": "number as text"
+  },
+  "status": 200
+ },
+ "watch 2 history order": "too few to tell",
+ "watch 2 history today": {
+  "answer": {},
+  "items": {},
+  "status": 200
+ },
+ "watch 2 history yesterday": {
+  "answer": {},
+  "items": {
+   "addr": "null",
+   "lat": "number as text",
+   "lng": "number as text",
+   "locateType": "string WIFI",
+   "rad": "number",
+   "tm": "number"
+  },
+  "status": 200
+ },
+ "watch 2 history yesterday, all from that day": true,
+ "watch 2 safeZones": {
+  "answer": {},
+  "items": {},
+  "status": 200
+ },
+ "watch 2 silentTimes": {
+  "answer": {},
+  "items": {
+   "description": "empty text",
+   "end": "number",
+   "id": "text",
+   "start": "number",
+   "status": "string DISABLE",
+   "weekRepeat": "seven 0/1"
+  },
+  "status": 200
+ },
+ "wrong kind of variable": {
+  "data": "none",
+  "errors": [
+   {
+    "code": "E000001",
+    "fields": {
+     "code": "text",
+     "message": "text"
+    },
+    "message": "failed."
+   }
+  ],
+  "status": 200
+ }
+}

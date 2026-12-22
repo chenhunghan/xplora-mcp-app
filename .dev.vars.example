@@ -1,0 +1,3 @@
+# The Deploy to Cloudflare form asks for everything listed here.
+# A PIN only you know, at least 6 characters. It opens the setup page and connects assistants.
+OWNER_PIN=
