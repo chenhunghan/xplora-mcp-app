@@ -32,4 +32,11 @@ describe("release-please", () => {
       "if: github.repository == 'chenhunghan/xplora-mcp-app'",
     );
   });
+
+  it.skipIf(!existsSync(workflow))("publishes to npm only upstream and only a release, without a stored token", () => {
+    const [, npm] = read(workflow).split(/^  npm:$/m);
+    expect(npm).toContain("if: github.repository == 'chenhunghan/xplora-mcp-app' && needs.release-please.outputs.release_created == 'true'");
+    expect(npm).toContain("id-token: write");
+    expect(read(workflow).replace("secrets.GITHUB_TOKEN", "")).not.toMatch(/secrets\.|NODE_AUTH_TOKEN/);
+  });
 });
