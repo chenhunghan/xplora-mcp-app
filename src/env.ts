@@ -1,4 +1,5 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import type { Account } from "./server.js";
 import type { XploraVault } from "./vault-do.js";
 
 export interface Env {
@@ -9,9 +10,17 @@ export interface Env {
    * secret). Without it the Worker generates a key once and keeps it.
    */
   TOKEN_ENCRYPTION_KEY?: string;
+  VAULT: DurableObjectNamespace<XploraVault>;
+  /** Set only by src/local/: the server runs on the owner's own computer */
+  LOCAL?: true;
   /** Set by the build while a deployed copy has no update workflow: "owner/repo#branch", or "unknown" */
   UPDATES_OFF?: string;
-  VAULT: DurableObjectNamespace<XploraVault>;
+  /** Not on the owner's own computer, where nothing signs in */
+  OAUTH_PROVIDER?: OAuthHelpers;
+}
+
+/** On Cloudflare */
+export interface WorkerEnv extends Env {
   /** The OAuth provider's clients and grants */
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
@@ -35,6 +44,9 @@ function durable(env: Env, name: string) {
 }
 
 export const vaultOf = (env: Env) => durable(env, "owner");
+
+/** The same object as the tools use it; its RPC types can't express answers of unknown shape */
+export const accountOf = (env: Env) => vaultOf(env) as unknown as Account;
 
 let generatedKey: Promise<string> | undefined;
 

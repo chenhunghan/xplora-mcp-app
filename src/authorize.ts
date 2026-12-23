@@ -5,7 +5,7 @@
  */
 import type { AuthRequest } from "@cloudflare/workers-oauth-provider";
 import { Sealer } from "./crypto.js";
-import { encryptionKey, vaultOf, type Env } from "./env.js";
+import { encryptionKey, vaultOf, type WorkerEnv } from "./env.js";
 import { escapeHtml, page } from "./html.js";
 import { checkPin, clientKey, pinConfigured, PIN_MIN_LENGTH, sameOrigin } from "./pin.js";
 
@@ -17,7 +17,7 @@ interface Pending {
   until: number;
 }
 
-function sealer(env: Env) {
+function sealer(env: WorkerEnv) {
   return new Sealer(() => encryptionKey(env));
 }
 
@@ -46,7 +46,7 @@ ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
   });
 }
 
-export async function handleAuthorize(request: Request, env: Env): Promise<Response> {
+export async function handleAuthorize(request: Request, env: WorkerEnv): Promise<Response> {
   if (!pinConfigured(env)) return errorPage(`This server has no PIN yet. Set OWNER_PIN (at least ${PIN_MIN_LENGTH} characters) in Cloudflare and deploy again.`, 503);
   if (request.method === "POST") return finish(request, env);
   // Before parsing: a client metadata document URL makes the provider fetch it
@@ -69,7 +69,7 @@ export async function handleAuthorize(request: Request, env: Env): Promise<Respo
   return form(pending, await sealer(env).seal("authorize", pending));
 }
 
-async function finish(request: Request, env: Env): Promise<Response> {
+async function finish(request: Request, env: WorkerEnv): Promise<Response> {
   if (!sameOrigin(request)) return errorPage("This form must be sent from this server's own page.", 403);
   let data: FormData;
   try {
