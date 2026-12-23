@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.4.0...xplora-mcp-app-v0.4.1) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* release 0.4.1 to list it in the MCP registry ([#11](https://github.com/chenhunghan/xplora-mcp-app/issues/11)) ([bcedd43](https://github.com/chenhunghan/xplora-mcp-app/commit/bcedd43476f8160a0ce038cf83354f014d1efbbc))
+
 ## [0.4.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.3.1...xplora-mcp-app-v0.4.0) (2026-12-23)
 
 
