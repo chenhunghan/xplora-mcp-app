@@ -32,8 +32,8 @@ const MIN = 60_000;
 const PREFIX = "temporary:";
 /** After this many failures, the last one repeats. Each asks Xplora at most twice. */
 const AGAIN = [5 * MIN, 15 * MIN, 60 * MIN, 6 * 60 * MIN];
-/** By then it's about to start again anyway */
-const GIVE_UP = 6 * 24 * 60 * MIN;
+/** Six days of trying. Not six days since it was over: a computer that was off that long has only begun to try. */
+const TRIES = 28;
 
 export class Temporaries {
   constructor(
@@ -79,7 +79,7 @@ export class Temporaries {
     for (const [key, t] of await this.all()) {
       if (t.next > this.now()) continue;
       if ((await this.remove(key, t)).ok) continue;
-      if (this.now() - t.until > GIVE_UP) await this.storage.delete(key);
+      if (t.tries + 1 >= TRIES) await this.storage.delete(key);
       else await this.storage.put(key, { ...t, tries: t.tries + 1, next: this.now() + AGAIN[Math.min(t.tries, AGAIN.length - 1)]! });
     }
     await this.schedule();

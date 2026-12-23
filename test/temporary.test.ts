@@ -60,7 +60,19 @@ describe("what's added for a while", () => {
     }
     expect(waits.slice(0, 5)).toEqual([5, 15, 60, 360, 360]);
     expect(f.clock.now - UNTIL).toBeLessThan(7 * 24 * 60 * MIN);
-    expect(waits.length).toBeLessThan(30);
+    expect(waits).toHaveLength(27);
+  });
+
+  it("is still removed when the server was off for longer than that, and has no connection at first", async () => {
+    await add();
+    f.clock.now = UNTIL + 9 * 24 * 60 * MIN;
+    f.xplora.failNext = () => "drop";
+    await f.temporaries.due();
+    expect(silent()).toHaveLength(3);
+    expect(f.alarm.at).toBe(f.clock.now + 5 * MIN);
+    await wake();
+    expect(silent()).toHaveLength(2);
+    expect(f.alarm.at).toBeUndefined();
   });
 
   it("leaves alone what the owner removed, or has besides it", async () => {
