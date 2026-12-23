@@ -73,7 +73,7 @@ export async function computer(command: string, outside: Outside = NOTHING) {
       const transport = new StdioClientTransport({ command: process.execPath, args: [other], env: env(extra), stderr: "pipe" });
       const noise: string[] = [];
       transport.stderr!.on("data", (d) => noise.push(String(d)));
-      const client = new Client({ name: "test", version: "1" });
+      const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode: "auto" } });
       client.onerror = (err) => noise.push(String(err));
       await client.connect(transport);
       connected.push(client);

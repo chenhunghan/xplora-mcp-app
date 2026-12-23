@@ -35,8 +35,8 @@ export class Browser {
 
 const unescape = (s: string) => s.replaceAll("&amp;", "&").replaceAll("&quot;", '"').replaceAll("&#39;", "'");
 
-/** Connects an app as Claude would: finds the sign-in, registers, and has the owner enter the PIN, and `login` where the server has none. */
-export async function connectApp(origin: string, browser: Browser, login?: { account: string; password: string }): Promise<Client> {
+/** Connects an app as Claude would: finds the sign-in, registers, and has the owner enter the PIN, and `login` where the server has none. It speaks the newest protocol that both know, or the old one. */
+export async function connectApp(origin: string, browser: Browser, login?: { account: string; password: string }, mode: "auto" | "legacy" = "auto"): Promise<Client> {
   let registration: Parameters<NonNullable<OAuthClientProvider["saveClientInformation"]>>[0] | undefined;
   let tokens: Parameters<OAuthClientProvider["saveTokens"]>[0] | undefined;
   let verifier = "";
@@ -56,7 +56,7 @@ export async function connectApp(origin: string, browser: Browser, login?: { acc
     discoveryState: () => discovery,
   };
   const transport = () => new StreamableHTTPClientTransport(new URL("/mcp", origin), { authProvider });
-  const client = () => new Client({ name: "e2e", version: "1" });
+  const client = () => new Client({ name: "e2e", version: "1" }, { versionNegotiation: { mode } });
 
   const first = transport();
   const refused = await client()
