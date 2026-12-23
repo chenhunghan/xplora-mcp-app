@@ -68,8 +68,12 @@ it("waits before it rings again when the disk takes no writes, and goes on once 
   expect(rung).toBe(1);
   await vi.advanceTimersByTimeAsync(2000);
   expect(rung).toBe(2);
+  // Longer than a failing alarm is tried
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  expect(rung).toBeLessThan(15);
   full.mockRestore();
-  await vi.advanceTimersByTimeAsync(4000);
-  expect(rung).toBe(3);
+  const before = rung;
+  await vi.advanceTimersByTimeAsync(3 * 60_000);
+  expect(rung).toBe(before + 1);
   expect(objects.nextAlarm()).toBeGreaterThan(Date.now() + 3_000_000);
 });

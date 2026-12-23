@@ -133,8 +133,14 @@ export class Objects<Env> {
       failed = true;
     }
     this.ringing.delete(object);
-    if (state.changed) this.arm(object);
-    else if (failed && tries < ALARM_RETRIES) this.arm(object, tries + 1, Date.now() + ALARM_RETRY_MS * 2 ** tries);
-    else this.store.setAlarm(object, null);
+    if (state.changed) return this.arm(object);
+    const again = () => this.arm(object, tries + 1, Date.now() + ALARM_RETRY_MS * 2 ** Math.min(tries, ALARM_RETRIES));
+    if (failed && tries < ALARM_RETRIES) return again();
+    try {
+      this.store.setAlarm(object, null);
+    } catch {
+      // The disk takes no writes. What the alarm is for isn't given up because of that.
+      again();
+    }
   }
 }
