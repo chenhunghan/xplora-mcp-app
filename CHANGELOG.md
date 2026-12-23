@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.3.1...xplora-mcp-app-v0.4.0) (2026-12-23)
+
+
+### Features
+
+* change the time zone without logging in again ([40eb16c](https://github.com/chenhunghan/xplora-mcp-app/commit/40eb16c85f12a968f63fd62a7c172031da03213a))
+* log in to Xplora while connecting an assistant ([40eb16c](https://github.com/chenhunghan/xplora-mcp-app/commit/40eb16c85f12a968f63fd62a7c172031da03213a))
+* pages that ask one thing at a time ([#8](https://github.com/chenhunghan/xplora-mcp-app/issues/8)) ([40eb16c](https://github.com/chenhunghan/xplora-mcp-app/commit/40eb16c85f12a968f63fd62a7c172031da03213a))
+* run on your own computer with npx -y xplora-mcp-app ([#7](https://github.com/chenhunghan/xplora-mcp-app/issues/7)) ([3568481](https://github.com/chenhunghan/xplora-mcp-app/commit/3568481402faae35d1fc07b3e0698eadfaa451fb))
+
+
+### Bug Fixes
+
+* count every request to Xplora when several waited for the same sign-in ([3568481](https://github.com/chenhunghan/xplora-mcp-app/commit/3568481402faae35d1fc07b3e0698eadfaa451fb))
+* don't wake up for something that was already taken off a watch ([3568481](https://github.com/chenhunghan/xplora-mcp-app/commit/3568481402faae35d1fc07b3e0698eadfaa451fb))
+* end all of an assistant's connections when disconnecting it ([40eb16c](https://github.com/chenhunghan/xplora-mcp-app/commit/40eb16c85f12a968f63fd62a7c172031da03213a))
+* keep trying to end school mode or a one-time alarm after a long time off ([3568481](https://github.com/chenhunghan/xplora-mcp-app/commit/3568481402faae35d1fc07b3e0698eadfaa451fb))
+* make a double click on Log in one sign-in to Xplora ([40eb16c](https://github.com/chenhunghan/xplora-mcp-app/commit/40eb16c85f12a968f63fd62a7c172031da03213a))
+
 ## [0.3.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.3.0...xplora-mcp-app-v0.3.1) (2026-12-23)
 
 
