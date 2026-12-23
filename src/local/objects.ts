@@ -89,9 +89,10 @@ export class Objects<Env> {
   private storage(object: string) {
     const { store } = this;
     const setAlarm = (at: number | null) => {
+      store.setAlarm(object, at);
+      // Only once it's written: otherwise the old one, which has passed, would ring again without a pause
       const ringing = this.ringing.get(object);
       if (ringing) ringing.changed = true;
-      store.setAlarm(object, at);
       this.arm(object);
     };
     return {

@@ -41,3 +41,35 @@ it("rings an alarm soon after the computer wakes up, though timers stood still w
   await vi.advanceTimersByTimeAsync(61_000);
   expect(rung).toBe(1);
 });
+
+it("waits before it rings again when the disk takes no writes, and goes on once it does", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  let rung = 0;
+  /** Sets its next alarm itself, like the vault that takes messages off a watch */
+  class Weekly {
+    private ctx: DurableObjectState;
+    constructor(ctx: DurableObjectState) {
+      this.ctx = ctx;
+    }
+    set = (at: number) => this.ctx.storage.setAlarm(at);
+    alarm = async () => {
+      rung += 1;
+      await this.ctx.storage.setAlarm(Date.now() + 3_600_000);
+    };
+  }
+  const store = new Store(":memory:");
+  const objects = new Objects(store, { Weekly });
+  const weekly = objects.namespace("Weekly") as unknown as { get: (name: string) => Weekly };
+  await weekly.get("one").set(Date.now() + 1000);
+  const full = vi.spyOn(store, "setAlarm").mockImplementation(() => {
+    throw new Error("database or disk is full");
+  });
+  await vi.advanceTimersByTimeAsync(2900);
+  expect(rung).toBe(1);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(rung).toBe(2);
+  full.mockRestore();
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(rung).toBe(3);
+  expect(objects.nextAlarm()).toBeGreaterThan(Date.now() + 3_000_000);
+});
