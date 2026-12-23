@@ -30,15 +30,15 @@ export class Store {
     try {
       // What's deleted is gone at once, also from the journal beside the file
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = TRUNCATE; PRAGMA secure_delete = ON; BEGIN EXCLUSIVE; COMMIT");
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS kv (object TEXT, key TEXT, value BLOB NOT NULL, PRIMARY KEY (object, key)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS alarms (object TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;
+      `);
     } catch (err) {
       this.db.close();
       if (/locked|busy/i.test(String(err))) throw new InUseError();
       throw err;
     }
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS kv (object TEXT, key TEXT, value BLOB NOT NULL, PRIMARY KEY (object, key)) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS alarms (object TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;
-    `);
   }
 
   get(object: string, key: string): unknown {
@@ -74,17 +74,24 @@ export class Store {
   }
 }
 
+/** Whether the file isn't a database any more, so there's nothing in it to read: SQLite's CORRUPT and NOTADB. */
+const isBroken = (err: unknown): boolean => [11, 26].includes(((err as { errcode?: number }).errcode ?? 0) & 0xff);
+
 /** Forgets what a server that ended left, also after a crash. False when one is running after all. */
 export function clearFile(file: string): boolean {
   if (!existsSync(file)) return true;
   try {
     const store = new Store(file);
-    store.clear();
-    store.close();
+    try {
+      store.clear();
+    } finally {
+      store.close();
+    }
   } catch (err) {
     if (err instanceof InUseError) return false;
-    // Not a database any more: nothing to open, only to remove
-    for (const suffix of ["", "-journal"]) rmSync(file + suffix, { force: true });
+    if (!isBroken(err)) throw err;
+    // The file itself last: a server can start once it's gone, and would then have a journal of its own
+    for (const suffix of ["-journal", ""]) rmSync(file + suffix, { force: true });
   }
   return true;
 }
