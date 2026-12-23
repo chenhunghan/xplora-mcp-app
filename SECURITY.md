@@ -14,7 +14,7 @@ The Worker (`src/`), the command for your own computer (`src/local/` and the npm
 
 On your own computer, the server is meant to keep out websites and other people who use that computer. Its pages answer only there, refuse other sites' forms, and ask for the PIN; until you've chosen one, whoever opens the setup page first can. Its folder is readable only by you.
 
-Browsers send the cookie that keeps settings open to every page on 127.0.0.1 that you open, also one of another program. Whoever runs that program could use your open settings, for up to 15 minutes after you entered the PIN.
+Browsers send the cookie that keeps settings open to every page on 127.0.0.1 that you open, also one of another program. Whoever runs that program could use your open settings, for up to 15 minutes after you chose or entered the PIN.
 
 ## Out of scope
 

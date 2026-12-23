@@ -30,6 +30,30 @@ export function validTimeZone(timeZone: string): boolean {
   }
 }
 
+/** Intl still answers with these cities' old names */
+const RENAMED: Record<string, string> = { Kiev: "Kyiv", Calcutta: "Kolkata", Saigon: "Ho Chi Minh", Katmandu: "Kathmandu", Rangoon: "Yangon", Godthab: "Nuuk" };
+
+/** "Europe/Helsinki" → "Helsinki" */
+export function cityOf(timeZone: string): string {
+  const city = timeZone.split("/").at(-1)!.replaceAll("_", " ");
+  return RENAMED[city] ?? city;
+}
+
+/** The cities people can choose from. */
+export const cities = (): string[] => Intl.supportedValuesOf("timeZone").map(cityOf).sort();
+
+const REGIONS = ["Europe", "America", "Asia", "Africa", "Australia", "Pacific", "Atlantic", "Indian"];
+
+/** The time zone of a city ("new york", "Helsinki, Finland"), or one given by its own name. */
+export function timeZoneOf(typed: string): string | undefined {
+  const city = typed.split(",")[0]!.trim().replace(/\s+/g, " ").toLowerCase();
+  if (!city) return undefined;
+  const name = city.replaceAll(" ", "_");
+  const listed = Intl.supportedValuesOf("timeZone").find((z) => cityOf(z).toLowerCase() === city);
+  const found = listed ?? [name, ...REGIONS.map((r) => `${r}/${name}`)].find(validTimeZone);
+  return found && new Intl.DateTimeFormat("en-GB", { timeZone: found }).resolvedOptions().timeZone;
+}
+
 /** "2026-12-22T17:58+02:00" */
 export function localTime(ms: number, timeZone: string): string {
   const p = parts(ms, timeZone);

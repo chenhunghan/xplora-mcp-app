@@ -1,6 +1,6 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { EMAIL, PASSWORD, TIME_ZONE } from "../emulator/xplora.js";
+import { EMAIL, PASSWORD } from "../emulator/xplora.js";
 import { Browser, connectApp, PIN } from "./browser.js";
 import { startWorker } from "./worker.js";
 
@@ -16,7 +16,7 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     const content = r.content as { type: string; text: string }[];
     return { error: Boolean(r.isError), content, text: content.find((c) => c.type === "text")?.text ?? "", data: (r.structuredContent ?? {}) as Record<string, any> };
   };
-  const signIn = (password: string) => owner.submit("/setup", { action: "login", account: EMAIL, password, timeZone: TIME_ZONE });
+  const signIn = (password: string) => owner.submit("/setup", { action: "login", account: EMAIL, password });
 
   beforeAll(async () => {
     worker = await startWorker();
@@ -24,20 +24,22 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
   }, 60_000);
   afterAll(() => worker?.stop());
 
-  it("takes the Xplora login only behind the PIN, and only one that works", async () => {
-    expect((await signIn(PASSWORD)).html).toContain("Enter your PIN again");
-    expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
-    expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("No Xplora account yet");
-    expect((await signIn("wrong")).html).toContain("accept that password");
-    const saved = (await signIn(PASSWORD)).html;
-    expect(saved).toContain("Signed in to Xplora and saved");
-    expect(saved).not.toContain(EMAIL);
+  it("lets an app in only through the PIN, and takes the Xplora login on the way", async () => {
+    expect((await fetch(`${worker.origin}/mcp`, { method: "POST" })).status).toBe(401);
+    app = await connectApp(worker.origin, owner, { account: EMAIL, password: PASSWORD });
+    expect((await app.listTools()).tools).toHaveLength(14);
+    expect(worker.xplora.signIns).toBe(1);
   });
 
-  it("lets an app in only through the PIN", async () => {
-    expect((await fetch(`${worker.origin}/mcp`, { method: "POST" })).status).toBe(401);
-    app = await connectApp(worker.origin, owner);
-    expect((await app.listTools()).tools).toHaveLength(14);
+  it("changes settings only behind the PIN", async () => {
+    expect((await signIn(PASSWORD)).html).toContain("Enter your PIN again");
+    expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
+    expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("End-to-end test (on a computer)");
+    expect((await signIn("wrong")).html).toContain("accept that password");
+    const saved = (await signIn(PASSWORD)).html;
+    expect(saved).toContain("You&#39;re logged in to Xplora");
+    expect(saved).not.toContain(EMAIL);
+    expect((await owner.submit("/setup", { action: "time", city: "Helsinki" })).html).toContain("Helsinki, now");
   });
 
   it("answers with the same sign-in after a restart", async () => {
@@ -127,9 +129,11 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
   });
 
   it("lists the connected app, and turns it away once it's disconnected", async () => {
-    const { html } = await owner.open("/setup");
-    expect(html).toContain("End-to-end test");
-    await owner.submit("/setup", { action: "disconnect", grant: /name="grant" value="([^"]+)"/.exec(html)![1]! });
+    const { html } = await owner.open("/setup?show=assistants");
+    expect(html.match(/<span>End-to-end test/g)).toHaveLength(1);
+    const name = "End-to-end test (on a computer)";
+    expect((await owner.open(`/setup?show=disconnect&app=${encodeURIComponent(name)}`)).html).toContain(`Disconnect ${name}?`);
+    await owner.submit("/setup", { action: "disconnect", app: name });
     await expect(call("xplora_where")).rejects.toThrow();
   });
 

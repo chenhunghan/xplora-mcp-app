@@ -2,6 +2,7 @@
 import { accountOf, encryptionKey, type Env } from "../env.js";
 import { Sealer } from "../crypto.js";
 import { createServer } from "../server.js";
+import { openSettings } from "../setup.js";
 import { site } from "../site.js";
 import { XploraVault } from "../vault-do.js";
 import { version } from "./about.js";
@@ -15,8 +16,13 @@ export const app: App<Env> = {
   pages: async (request, env, choosePin) => {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return new Response(null, { status: 303, headers: { Location: "/setup" } });
-    const chosen = pathname === "/setup" && !env.OWNER_PIN && (await choosePinPage(request.clone(), choosePin));
-    if (chosen) return chosen;
+    if (pathname === "/setup" && !env.OWNER_PIN) {
+      let kept = false;
+      const res = await choosePinPage(request.clone(), (pin) => (kept = choosePin(pin)));
+      // Whoever just chose it isn't asked for it again
+      if (res && kept) res.headers.append("Set-Cookie", await openSettings(request, env));
+      if (res) return res;
+    }
     return site(request, env, version);
   },
   server: (env, origin) =>
