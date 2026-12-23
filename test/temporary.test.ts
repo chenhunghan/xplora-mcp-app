@@ -47,6 +47,7 @@ describe("what's added for a while", () => {
     f.xplora.failNext = (name) => (name === "AddSilentTime" ? { status: 200, body: '{"errors":[{"code":"E000001","message":"failed."}]}' } : undefined);
     expect(await add()).toMatchObject({ ok: false });
     expect(await f.temporaries.list("kid-1", "silentTime")).toEqual([]);
+    expect(f.alarm.at).toBeUndefined();
   });
 
   it("is tried again later when Xplora is down, less and less often, and given up before a week", async () => {
@@ -60,7 +61,19 @@ describe("what's added for a while", () => {
     }
     expect(waits.slice(0, 5)).toEqual([5, 15, 60, 360, 360]);
     expect(f.clock.now - UNTIL).toBeLessThan(7 * 24 * 60 * MIN);
-    expect(waits.length).toBeLessThan(30);
+    expect(waits).toHaveLength(27);
+  });
+
+  it("is still removed when the server was off for longer than that, and has no connection at first", async () => {
+    await add();
+    f.clock.now = UNTIL + 9 * 24 * 60 * MIN;
+    f.xplora.failNext = () => "drop";
+    await f.temporaries.due();
+    expect(silent()).toHaveLength(3);
+    expect(f.alarm.at).toBe(f.clock.now + 5 * MIN);
+    await wake();
+    expect(silent()).toHaveLength(2);
+    expect(f.alarm.at).toBeUndefined();
   });
 
   it("leaves alone what the owner removed, or has besides it", async () => {
@@ -77,5 +90,9 @@ describe("what's added for a while", () => {
     expect(await f.temporaries.end("kid-1", "silentTime")).toMatchObject({ ok: true, data: 1 });
     expect([silent().length, f.xplora.kids[1]!.silent.length]).toEqual([2, 2]);
     expect(await f.temporaries.list("kid-2", "silentTime")).toHaveLength(1);
+    expect(f.alarm.at).toBe(UNTIL + MIN);
+    // Nothing left to wake up for: on the owner's own computer the server would stay for it
+    await f.temporaries.end("kid-2", "silentTime");
+    expect(f.alarm.at).toBeUndefined();
   });
 });

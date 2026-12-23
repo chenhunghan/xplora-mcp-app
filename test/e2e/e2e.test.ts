@@ -1,8 +1,8 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EMAIL, PASSWORD, TIME_ZONE } from "../emulator/xplora.js";
-import { Browser, connectApp } from "./browser.js";
-import { PIN, startWorker } from "./worker.js";
+import { Browser, connectApp, PIN } from "./browser.js";
+import { startWorker } from "./worker.js";
 
 /** Each step goes on from the one before. */
 describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }, () => {

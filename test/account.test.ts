@@ -118,6 +118,14 @@ describe("asking Xplora", () => {
     expect(await account.request("devices", {}, true)).toMatchObject({ ok: true });
   });
 
+  it("counts every request that waited for the same sign-in", async () => {
+    const { account, clock, storage, xplora } = await signedIn();
+    clock.now += 36 * DAY;
+    await Promise.all(Array.from({ length: 20 }, (_, i) => account.request("alarms", { uid: `kid-${i}` })));
+    expect(xplora.signIns).toBe(2);
+    expect(storage.data.get("rate:requests")).toHaveLength(20);
+  });
+
   it("sends a change again only when the token was refused before anything was done", async () => {
     const { xplora, account, clock } = await signedIn();
     clock.now += DAY;

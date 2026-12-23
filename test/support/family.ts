@@ -20,6 +20,6 @@ export function family(clock: { now: number } = { now: Date.now() }) {
   const account = start();
   /** When the Durable Object's alarm would go off */
   const alarm: { at?: number } = {};
-  const temporaries = new Temporaries(storage, (...a) => account.request(...a), async (at) => void (alarm.at = at), now);
+  const temporaries = new Temporaries(storage, (...a) => account.request(...a), async (at) => void (at === null ? delete alarm.at : (alarm.at = at)), now);
   return { clock, xplora, storage, sealer, vault, account, temporaries, alarm, restart: start };
 }

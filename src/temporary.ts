@@ -32,15 +32,15 @@ const MIN = 60_000;
 const PREFIX = "temporary:";
 /** After this many failures, the last one repeats. Each asks Xplora at most twice. */
 const AGAIN = [5 * MIN, 15 * MIN, 60 * MIN, 6 * 60 * MIN];
-/** By then it's about to start again anyway */
-const GIVE_UP = 6 * 24 * 60 * MIN;
+/** Six days of trying. Not six days since it was over: a computer that was off that long has only begun to try. */
+const TRIES = 28;
 
 export class Temporaries {
   constructor(
     private storage: VaultStorage,
     private request: (name: OperationName, variables: Record<string, unknown>, latest?: boolean) => Promise<Answer>,
-    /** Has `due` called at this time, instead of any earlier wish */
-    private wake: (at: number) => Promise<void>,
+    /** Has `due` called at this time, or not at all, instead of any earlier wish */
+    private wake: (at: number | null) => Promise<void>,
     private now: () => number = Date.now,
   ) {}
 
@@ -58,7 +58,10 @@ export class Temporaries {
     const a = await this.request(add, { uid, ...variables });
     const id = a.ok ? (a.data as { id?: unknown } | null)?.id : undefined;
     if (id) await this.storage.put(key, { ...record, id: String(id) });
-    else if (a.ok ? a.data === false : !a.maybeDone) await this.storage.delete(key);
+    else if (a.ok ? a.data === false : !a.maybeDone) {
+      await this.storage.delete(key);
+      await this.schedule();
+    }
     return a;
   }
 
@@ -71,6 +74,7 @@ export class Temporaries {
       if (!a.ok) return a;
       removed += 1;
     }
+    await this.schedule();
     return { ok: true, data: removed, userId: "" };
   }
 
@@ -79,7 +83,7 @@ export class Temporaries {
     for (const [key, t] of await this.all()) {
       if (t.next > this.now()) continue;
       if ((await this.remove(key, t)).ok) continue;
-      if (this.now() - t.until > GIVE_UP) await this.storage.delete(key);
+      if (t.tries + 1 >= TRIES) await this.storage.delete(key);
       else await this.storage.put(key, { ...t, tries: t.tries + 1, next: this.now() + AGAIN[Math.min(t.tries, AGAIN.length - 1)]! });
     }
     await this.schedule();
@@ -91,7 +95,7 @@ export class Temporaries {
 
   private async schedule(): Promise<void> {
     const times = [...(await this.all()).values()].map((t) => t.next);
-    if (times.length) await this.wake(Math.min(...times));
+    await this.wake(times.length ? Math.min(...times) : null);
   }
 
   /** Looks before it removes, so trying again can't hit anything else. */

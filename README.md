@@ -1,6 +1,6 @@
 # xplora-mcp-app
 
-Ask your AI assistant where the kids are and what reaches their Xplora watches. A remote MCP server you run yourself on Cloudflare's free plan, for Muse, Claude, ChatGPT and any other app that takes a remote MCP server with OAuth.
+Ask your AI assistant where the kids are and what reaches their Xplora watches. An MCP server you run yourself, for Muse, Claude, ChatGPT and any other app that takes MCP servers.
 
 Unofficial: not affiliated with Xplora. It uses the private API behind Xplora's own apps, which can change without notice. **Don't rely on it in an emergency.** SOS alerts reach you in the Xplora app, not here.
 
@@ -32,13 +32,42 @@ These send something or change it. Whether your assistant asks you first is up t
 
 Xplora only gives a parent's account its own chats. Messages between a child and other people can't be read.
 
-## What you need
+## Where to run it
 
-- An Xplora account that is a guardian of the watches.
-- A free [Cloudflare](https://dash.cloudflare.com/sign-up) account.
-- A free [GitHub](https://github.com/signup) account. Cloudflare puts your own copy of this repository there and deploys from it.
+Either way you need an Xplora account that is a guardian of the watches, and both ways do the same.
 
-## Deploy
+| | [On your own computer](#on-your-own-computer) | [On Cloudflare](#on-cloudflare), free |
+| --- | --- | --- |
+| Works with | assistants on that computer | any assistant, also on your phone and the web |
+| Works while | the computer is on and awake | always |
+| You need | [Node.js](https://nodejs.org) 22.18 or newer | a Cloudflare and a GitHub account |
+
+## On your own computer
+
+1. In a terminal, run `npx -y xplora-mcp-app setup`. A page opens in your browser. Choose a PIN, enter it, and then enter your Xplora login.
+2. Add the server to your assistant. In Claude Code: `claude mcp add xplora -- npx -y xplora-mcp-app`. In Claude Desktop and most others, add this to the file with your MCP servers (Claude Desktop: *Settings → Developer → Edit Config*):
+
+   ```json
+   { "mcpServers": { "xplora": { "command": "npx", "args": ["-y", "xplora-mcp-app"] } } }
+   ```
+
+3. Restart your assistant and ask: *"Where are the kids?"*
+
+Never type your PIN or your Xplora password into a chat. They go only on the page that `setup` opens.
+
+`npx -y xplora-mcp-app reset` forgets the PIN, the login and everything else. Use it when you forgot the PIN, then run `setup` again.
+
+Good to know:
+
+- **It runs in the background.** Your first assistant starts one small server for all of them. It ends 10 minutes after the last one closed, or later while it still has something to take off a watch.
+- **School mode for now, and alarms that ring once, need this computer afterwards.** Xplora only knows weekly ones, so the server takes them off the watch when they're over. If the computer is asleep then, it does so on waking up. If it's off, or was restarted, it does so when an assistant next uses the server. Until then they come back every week at the same time. After a `reset`, remove them in the Xplora app yourself.
+- **Everything is kept in the folder `.xplora-mcp-app`** in your home folder. The login is encrypted, but its key and the PIN are in the same folder. Whoever can read your files can use them, and that includes an assistant you allow to run commands.
+- **Updates come by themselves.** `npx` gets the newest release when your assistant starts it. It takes over once you've restarted every assistant that uses the server. To stay on one version, write it out: `xplora-mcp-app@<version>`.
+- **Links and pictures come from this computer.** Links to voice messages and videos open only there. The map can lack its background in apps that block pictures from your own computer; the positions still show.
+
+## On Cloudflare
+
+You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a free [GitHub](https://github.com/signup) account. Cloudflare puts your own copy of this repository there and deploys from it.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/chenhunghan/xplora-mcp-app)
 
@@ -50,19 +79,19 @@ Xplora only gives a parent's account its own chats. Messages between a child and
 
 Never type your PIN or your Xplora password into a chat. They go only on your server's own pages.
 
-## Updates
+### Updates
 
 Your copy checks for a new release of this repository every day, and Cloudflare redeploys your server when there is one. Your PIN, Xplora login and connected assistants stay. To update right away: your copy on GitHub → *Actions* → **Update xplora-mcp-app** → *Run workflow*.
 
-This means whoever controls this repository can change the code that sees where your kids are. Turn updates on only if you trust it. Without them, your server stays as it is, also when Xplora changes something and it stops working.
+This means whoever controls this repository can change the code that sees where your kids are, here and on your own computer. Turn updates on only if you trust it. Without them, your server stays as it is, also when Xplora changes something and it stops working.
 
 ## Privacy
 
-- **What you connect can see your kids' locations and messages**, and so can the company that runs it. The connect page says this each time. Setup lists connected apps and disconnects them.
-- Your Xplora login is encrypted in your own Cloudflare account and sent only to Xplora. The password itself isn't kept, but its hash is, and Xplora accepts that hash as a password.
-- That login and the server's settings are stored and used only inside the EU. The Worker itself is set to run near Finland, but Cloudflare treats that as a wish, not a promise, and requests enter its network wherever your assistant is. The list of connected apps is in Cloudflare KV, which is worldwide; it holds nothing about the kids.
-- By default the encryption key is stored in the same Cloudflare account. To keep it apart, set your own before Setup: make one with `openssl rand -hex 32` and add it in Cloudflare as a secret named `TOKEN_ENCRYPTION_KEY`.
-- The map's images come from [OpenStreetMap](https://www.openstreetmap.org), through your server. OpenStreetMap sees which squares of the map are asked for, so roughly which area, but not whose they are, who's looking, or the exact positions. Apps that don't show the map don't load them.
+- **What you connect can see your kids' locations and messages**, and so can the company that runs it. On Cloudflare, the connect page says this each time, and Setup lists connected apps and disconnects them.
+- Your Xplora login is encrypted, on your own computer or in your own Cloudflare account, and sent only to Xplora. The password itself isn't kept, but its hash is, and Xplora accepts that hash as a password.
+- On Cloudflare, that login and the server's settings are stored and used only inside the EU. The Worker itself is set to run near Finland, but Cloudflare treats that as a wish, not a promise, and requests enter its network wherever your assistant is. The list of connected apps is in Cloudflare KV, which is worldwide; it holds nothing about the kids.
+- On Cloudflare, the encryption key is by default stored in the same account. To keep it apart, set your own before Setup: make one with `openssl rand -hex 32` and add it in Cloudflare as a secret named `TOKEN_ENCRYPTION_KEY`.
+- The map's images come from [OpenStreetMap](https://www.openstreetmap.org), through your server. OpenStreetMap sees which squares of the map are asked for, so roughly which area, but not whose they are or the exact positions. On Cloudflare it doesn't see who's looking either; from your own computer, it and Xplora see your internet address. Apps that don't show the map don't load them.
 - Nothing is logged, and positions and messages aren't stored: recent answers are only held in memory for a while, so the same question doesn't reach Xplora twice.
 - **What you connect can also send messages and change the watches' settings.** The server doesn't ask for confirmation: that's up to the app. It stops at 20 messages and 20 changes an hour.
 
@@ -77,6 +106,8 @@ cp .dev.vars.example .dev.vars   # set OWNER_PIN
 npm run dev                      # http://localhost:8787
 npm run check && npm run lint && npm test
 ```
+
+`npm run build:local` builds the command for your own computer. Run it with `node dist/local/index.js`, and set `XPLORA_MCP_APP_DIR` to a folder of its own to keep it away from your real data.
 
 `npm run probe -- tools` (and `-- more` and `-- again`, for what 0.3 added) signs in to your real account once and records how it answers everything the tools ask, for the emulator in `test/`. It keeps counts and field types, never names, messages or positions, and asks before anything a watch would notice.
 

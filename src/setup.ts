@@ -1,7 +1,7 @@
 /**
- * `/setup`: the owner's page, behind the PIN: the Xplora login, whether
- * assistants may send and change things, and the connected apps. After the
- * PIN a sealed cookie (HttpOnly, SameSite=Strict, 15 minutes) stands in for it.
+ * `/setup`: the owner's page, behind the PIN: the Xplora login and, on
+ * Cloudflare, the connected apps. After the PIN a sealed cookie (HttpOnly,
+ * SameSite=Strict, 15 minutes) stands in for it.
  */
 import { createHash } from "node:crypto";
 import updateWorkflow from "../docs/update-xplora-mcp-app.yml";
@@ -31,7 +31,7 @@ async function hasSession(request: Request, env: Env): Promise<boolean> {
   }
 }
 
-/** Not Secure under `npm run dev`, which has no HTTPS: Safari would drop it. Everywhere else the server is HTTPS only. */
+/** Not Secure without HTTPS, which only a server on this computer goes without: Safari would drop it. */
 const cookie = (request: Request, value: string, maxAge: number) =>
   `${COOKIE}=${value}; HttpOnly;${request.url.startsWith("https:") ? " Secure;" : ""} SameSite=Strict; Path=/setup; Max-Age=${maxAge}`;
 
@@ -66,6 +66,7 @@ ${info.refused ? `<p class="error">Xplora refused this login since. Enter it aga
 }
 
 async function appsSection(env: Env, timeZone: string): Promise<string> {
+  if (!env.OAUTH_PROVIDER) return "";
   const { items } = await env.OAUTH_PROVIDER.listUserGrants("owner", { limit: 50 });
   if (!items.length) return `<h2>Connected apps</h2><p>None yet.</p>`;
   return `<h2>Connected apps</h2>${items
@@ -96,7 +97,8 @@ interface Notice {
 
 async function home(request: Request, env: Env, notice?: Notice): Promise<Response> {
   const info = await vaultOf(env).loginInfo();
-  const here = String((request as { cf?: { timezone?: unknown } }).cf?.timezone ?? "UTC");
+  // The visitor's on Cloudflare, else this computer's
+  const here = String((request as { cf?: { timezone?: unknown } }).cf?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const timeZone = info?.timeZone ?? (validTimeZone(here) ? here : "UTC");
   return page({
     title: "Setup",
@@ -144,6 +146,8 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   } catch {
     return pinPage("This form couldn't be read.");
   }
+  // From ./local/choose-pin.ts, a second click or another tab. Not whether it's the right one: only the limited form below says that.
+  if (data.has("new-pin")) return pinPage("You already have a PIN. Enter the first one you chose.");
   const action = data.get("action");
   if (action === "pin") {
     const pin = await checkPin(env, request, String(data.get("pin") ?? ""));
@@ -160,7 +164,7 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
       await vaultOf(env).forgetLogin();
       return home(request, env, { ok: true, text: "Removed. Connected apps can't see anything until you add an account again." });
     case "disconnect":
-      await env.OAUTH_PROVIDER.revokeGrant(String(data.get("grant") ?? ""), "owner");
+      await env.OAUTH_PROVIDER?.revokeGrant(String(data.get("grant") ?? ""), "owner");
       return home(request, env, { ok: true, text: "Disconnected. It can take a minute until the app notices." });
     case "done": {
       const res = page({ title: "Setup", body: `<h1>Done</h1><p>You're signed out of setup.</p><p><a href="/">Back</a></p>` });

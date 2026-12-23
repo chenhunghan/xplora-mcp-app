@@ -20,7 +20,7 @@ export class XploraVault extends DurableObject<Env> {
     super(ctx, env);
     this.vault = new Vault(ctx.storage);
     this.account = new XploraAccount(ctx.storage, this.vault, new Sealer(() => encryptionKey(env)), new XploraApi());
-    this.temporaries = new Temporaries(ctx.storage, (...a) => this.account.request(...a), (at) => ctx.storage.setAlarm(at));
+    this.temporaries = new Temporaries(ctx.storage, (...a) => this.account.request(...a), (at) => (at === null ? ctx.storage.deleteAlarm() : ctx.storage.setAlarm(at)));
   }
 
   /** Only called on the "keyring" instance. */

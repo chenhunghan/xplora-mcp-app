@@ -9,13 +9,11 @@ import museGuide from "../docs/muse.md";
 import pkg from "../package.json" with { type: "json" };
 import { handleAuthorize } from "./authorize.js";
 import { Sealer } from "./crypto.js";
-import { encryptionKey, vaultOf, type Env } from "./env.js";
+import { accountOf, encryptionKey, vaultOf, type WorkerEnv } from "./env.js";
 import { landing } from "./landing.js";
-import { handleMedia } from "./media.js";
 import { clientKey } from "./pin.js";
-import { createServer, type Account } from "./server.js";
-import { handleSetup } from "./setup.js";
-import { handleTile } from "./tiles.js";
+import { createServer } from "./server.js";
+import { site } from "./site.js";
 
 export { XploraVault } from "./vault-do.js";
 
@@ -33,7 +31,7 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const QUIET = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
 
-async function limitRegistration(request: Request, env: Env): Promise<Response | null> {
+async function limitRegistration(request: Request, env: WorkerEnv): Promise<Response | null> {
   const vault = vaultOf(env);
   const key = await clientKey(request);
   // Per-address bucket first, so a refused address doesn't use up everyone's total
@@ -52,10 +50,7 @@ async function limitRegistration(request: Request, env: Env): Promise<Response |
   return null;
 }
 
-/** The Durable Object's methods; its RPC types can't express answers of unknown shape */
-const accountOf = (env: Env) => vaultOf(env) as unknown as Account;
-
-const mcp: ExportedHandler<Env> & { fetch: NonNullable<ExportedHandler<Env>["fetch"]> } = {
+const mcp: ExportedHandler<WorkerEnv> & { fetch: NonNullable<ExportedHandler<WorkerEnv>["fetch"]> } = {
   fetch(request, env) {
     const { origin } = new URL(request.url);
     const sealer = new Sealer(() => encryptionKey(env));
@@ -63,19 +58,16 @@ const mcp: ExportedHandler<Env> & { fetch: NonNullable<ExportedHandler<Env>["fet
   },
 };
 
-const site: ExportedHandler<Env> = {
+/** The pages about connecting an assistant, and the rest of the site */
+const pages: ExportedHandler<WorkerEnv> = {
   async fetch(request, env) {
     const { pathname, host } = new URL(request.url);
     if (pathname === "/authorize") return handleAuthorize(request, env);
-    if (pathname === "/setup") return handleSetup(request, env);
-    if (request.method !== "GET") return new Response("Not found", { status: 404 });
-    if (pathname === "/") return landing(request, env, pkg.version);
-    if (pathname.startsWith("/media/")) return handleMedia(request, new Sealer(() => encryptionKey(env)), (name, variables) => accountOf(env).request(name, variables));
-    if (pathname.startsWith("/tiles/")) return handleTile(request, new Sealer(() => encryptionKey(env)), pkg.version);
-    if (pathname === "/muse.md") {
+    if (request.method === "GET" && pathname === "/") return landing(request, env, pkg.version);
+    if (request.method === "GET" && pathname === "/muse.md") {
       return new Response(museGuide.replaceAll("<host>", host), { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" } });
     }
-    return new Response("Not found", { status: 404 });
+    return site(request, env, pkg.version);
   },
 };
 
@@ -83,15 +75,15 @@ const site: ExportedHandler<Env> = {
  * Tokens are bound to the URL clients connect to, which is the deployer's
  * own (*.workers.dev or a custom domain): one provider per origin.
  */
-const providers = new Map<string, OAuthProvider<Env>>();
+const providers = new Map<string, OAuthProvider<WorkerEnv>>();
 
-function providerFor(origin: string): OAuthProvider<Env> {
+function providerFor(origin: string): OAuthProvider<WorkerEnv> {
   let provider = providers.get(origin);
   if (!provider) {
-    provider = new OAuthProvider<Env>({
+    provider = new OAuthProvider<WorkerEnv>({
       apiRoute: "/mcp",
       apiHandler: mcp,
-      defaultHandler: site,
+      defaultHandler: pages,
       authorizeEndpoint: "/authorize",
       tokenEndpoint: "/token",
       clientRegistrationEndpoint: "/register",
@@ -122,4 +114,4 @@ export default {
     }
     return providerFor(url.origin).fetch(request, env, ctx);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<WorkerEnv>;

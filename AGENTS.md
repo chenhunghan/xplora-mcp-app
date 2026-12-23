@@ -1,10 +1,12 @@
 # xplora-mcp-app
 
-A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloudflare Worker (free plan) with a Durable Object. First client is Muse, but it must work with any MCP client. Unofficial.
+A self-hosted MCP server for the owner's kids' Xplora watches: remote, on a Cloudflare Worker (free plan) with a Durable Object, or on the owner's own computer, running the same code. First client is Muse, but it must work with any MCP client. Unofficial.
 
 ## Architecture
 
-- `src/index.ts`: OAuth (workers-oauth-provider, one provider per origin) around `/mcp`; routes `/`, `/authorize`, `/setup`, `/media/<sealed link>`, `/tiles/<sealed link>/z/x/y.png` (map images, from OpenStreetMap), `/muse.md` (from `docs/muse.md`).
+- `src/index.ts`: the Worker. OAuth (workers-oauth-provider, one provider per origin) around `/mcp`; routes `/`, `/authorize` and `/muse.md` (from `docs/muse.md`).
+- `src/site.ts`: the pages both versions have: `/setup`, `/media/<sealed link>`, `/tiles/<sealed link>/z/x/y.png` (map images, from OpenStreetMap).
+- `src/local/`: the command for the owner's own computer (`npx -y xplora-mcp-app`), below.
 - `src/server.ts`: the tools that read, and the map resource. `src/changes.ts`: the tools that send or change. Built per request, no state.
 - `src/map.html`: the MCP Apps view of the tools that answer with places. One file, no library, `textContent` only: names come from other people.
 - `src/temporary.ts`: school mode for now and alarms that ring once. Xplora only has weekly ones, so the Durable Object's alarm removes them when they're over.
@@ -13,12 +15,27 @@ A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloud
 - `src/xplora/operations.ts`: the only requests the server can make. `src/xplora/api.ts`: HTTP, auth, errors. `src/xplora/read.ts`: lenient parsers.
 - `test/emulator/`: Xplora imitated, and checked against what a real account answered (`observed.json`). `test/e2e/`: the bundle wrangler would deploy, in Miniflare; any request that isn't to Xplora or for a map image fails it.
 - `scripts/probe.mts`: the owner runs it against the real account; it prints shapes only. Its questions are in `scripts/survey.mts`, which the emulator's test asks too.
+- `test/local/`: the local server around a made-up project (`host.test.ts`), and the npm package against the emulator (`command.test.ts`). `test/e2e/parity.test.ts` puts the same questions to the Worker and to the command, and expects the same answers.
 - `docs/xplora-api.md`: every operation known, and which never to call.
+
+## On the owner's own computer
+
+The same Durable Object class, tools and pages as on Cloudflare; `src/local/` only stands in for what Cloudflare provides.
+
+- `index.ts` is the command: it connects an assistant's stdio to the server, starting that first if needed, and has `setup` and `reset`. `daemon.ts` is the server: one background process for all assistants, because the class counts on running once. They meet at a socket in `~/.xplora-mcp-app` (`about.ts`), and a newer command replaces an older server that no assistant uses.
+- `objects.ts` runs the class and its alarms, `storage.ts` keeps its data in one SQLite file that also is the lock, `web.ts` serves the pages on 127.0.0.1, `choose-pin.ts` stands in for entering `OWNER_PIN` when deploying. `app.ts` is the only file about Xplora.
+- No OAuth: only this computer's user can reach the socket. A command goes on only when the answer is the id in the server's folder, because on Windows another account's program could take the socket's name while the server is off. `env.LOCAL` is set for the few texts that differ.
+- `src/local/` never imports `src/index.ts` or the OAuth library, and the Worker never imports `src/local/` (`test/local/apart.test.ts`).
+- What a tool says is the same in both. The one exception is about taking school mode or an alarm off a watch later (`removalNote`): the computer can be off then. Put anything else that differs in the README's section, or remove the difference.
+- The server stays as long as something has to be taken off a watch, however long that is. Timers stand still while a computer sleeps, so `objects.ts` looks at the clock every minute.
+- Nothing but MCP goes to stdout, and nothing is logged. Everything the server needs is bundled, so its libraries are in `devDependencies`.
 
 ## Releases and deployments
 
 - This repository is public and deploys nothing. The Deploy to Cloudflare button makes each person a private copy, which Cloudflare builds from (the owner's is `xplora-mcp-app-deployment`).
-- Conventional commits (`feat:`, `fix:`, …). release-please opens a release pull request from them; merging it tags `xplora-mcp-app-vX.Y.Z`. Copies check for that daily.
+- Conventional commits (`feat:`, `fix:`, …). release-please opens a release pull request from them; merging it tags `xplora-mcp-app-vX.Y.Z` and publishes the command to npm. Copies check for the tag daily, and `npx` gets the newest package.
+- npm trusts the workflow `release-please.yml` of this repository (trusted publishing), so no token is stored. Don't rename that file. Its job `npm` may publish, so it installs and builds nothing: it takes what the job `package` tested and packed.
+- The build script is called `build:local`, not `build`: Cloudflare would run that one before each deploy.
 - The button drops `.github/`, so the update workflow is also in `docs/`: change both together. `/setup` links to GitHub's editor with it filled in while `UPDATES_OFF` is set.
 - A copy's `wrangler.jsonc` holds its resource ids and is merged by the new release's `scripts/merge-wrangler.mjs`.
 - Everything here is public: no real names, places, numbers, ids or messages in code, tests, docs or commits.
@@ -26,10 +43,10 @@ A self-hosted remote MCP server for the owner's kids' Xplora watches, on a Cloud
 ## Rules that must hold
 
 - Never log requests, tool arguments, answers, tokens or logins. Observability is off in `wrangler.jsonc`.
-- Real credentials never go into chat, the repo or logs. The owner enters them on `/setup` or in the probe. Tests never contact Xplora.
+- Real credentials never go into chat, the repo or logs. The owner enters them on `/setup` or in the probe. Tests never contact Xplora, never use the real `~/.xplora-mcp-app` and never open a browser: use `test/local/support/computer.ts`.
 - Xplora blocks heavy users (support named 3,000 requests an hour). Nothing polls on its own; the only thing that runs unasked is removing what `src/temporary.ts` added. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
 - Every connected app can use every tool: no switch, and nothing tells the app to ask first, by the owner's choice. The connect page says so. Sending and changing are capped per hour, are never retried except after a refused token, and say so when the outcome is unknown.
-- The Durable Objects stay in the EU jurisdiction. Changing that, or their names, on a deployed server loses the login.
+- On Cloudflare, the Durable Objects stay in the EU jurisdiction. Changing that, or their names, on a deployed server loses the login.
 - `E000004` means a dead token, a wrong password, a blocked account or a retired app key: don't claim to know which.
 
 ## Known and unknown
@@ -42,7 +59,8 @@ Seen since the first deploy: Xplora accepts requests from Cloudflare's addresses
 
 ## Working here
 
-- `npm run check`, `npm run lint`, `npm test`. Local: `.dev.vars` with `OWNER_PIN=…`, `npm run dev`, http://localhost:8787/setup.
+- `npm run check`, `npm run lint`, `npm test`. The Worker: `.dev.vars` with `OWNER_PIN=…`, `npm run dev`, http://localhost:8787/setup. The command: `npm run build:local`, then `XPLORA_MCP_APP_DIR=<a new folder> node dist/local/index.js setup`.
+- The command has to work on the oldest Node.js in `engines`; wrangler needs a newer one, so CI runs only `test/local` there.
 - Dependencies are pinned exactly, at the latest versions, with a clean `npm audit`.
 - Comments: only a non-obvious why.
 - Commit and push only when asked.

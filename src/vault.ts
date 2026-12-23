@@ -1,6 +1,4 @@
-/**
- * Rate limits and the PIN lockout. Methods await nothing but storage, so a Durable Object's input gates make each one atomic.
- */
+/** Rate limits and the PIN lockout. */
 
 /** The subset of DurableObjectStorage used here, so tests can pass a Map. */
 export interface VaultStorage {
@@ -21,10 +19,25 @@ export class Vault {
     private now: () => number = Date.now,
   ) {}
 
-  async rateLimit(bucket: string, limit: number, windowMs: number): Promise<Limited> {
-    const room = await this.peek(bucket, limit, windowMs);
-    if (room.ok) await this.hit(bucket, this.now(), windowMs);
-    return room;
+  private last: Promise<unknown> = Promise.resolve();
+
+  /**
+   * One at a time, or two would read the same count and one would be lost. A
+   * Durable Object only holds back new calls between two storage steps, not
+   * the ones that go on together, such as all that waited for one sign-in.
+   */
+  private alone<T>(step: () => Promise<T>): Promise<T> {
+    const done = this.last.then(step);
+    this.last = done.catch(() => undefined);
+    return done;
+  }
+
+  rateLimit(bucket: string, limit: number, windowMs: number): Promise<Limited> {
+    return this.alone(async () => {
+      const room = await this.peek(bucket, limit, windowMs);
+      if (room.ok) await this.hit(bucket, this.now(), windowMs);
+      return room;
+    });
   }
 
   private async hit(bucket: string, at: number, windowMs: number): Promise<void> {
@@ -47,7 +60,11 @@ export class Vault {
    * names the current OWNER_PIN (an HMAC, never the PIN): setting a new PIN
    * clears the lockout.
    */
-  async pinAttempt(client: string, pinTag: string): Promise<PinAttempt> {
+  pinAttempt(client: string, pinTag: string): Promise<PinAttempt> {
+    return this.alone(() => this.attempt(client, pinTag));
+  }
+
+  private async attempt(client: string, pinTag: string): Promise<PinAttempt> {
     if ((await this.storage.get<string>("pin-tag")) !== pinTag) {
       for (const key of (await this.storage.list({ prefix: "rate:pin" })).keys()) await this.storage.delete(key);
       await this.storage.put("pin-tag", pinTag);
@@ -65,13 +82,15 @@ export class Vault {
     return { ok: true, at };
   }
 
-  async pinCorrect(client: string, at: number): Promise<void> {
-    for (const bucket of ["pin", `pin:${client}`]) {
-      const hits = (await this.storage.get<number[]>(`rate:${bucket}`)) ?? [];
-      const i = hits.indexOf(at);
-      if (i === -1) continue;
-      hits.splice(i, 1);
-      await this.storage.put(`rate:${bucket}`, hits);
-    }
+  pinCorrect(client: string, at: number): Promise<void> {
+    return this.alone(async () => {
+      for (const bucket of ["pin", `pin:${client}`]) {
+        const hits = (await this.storage.get<number[]>(`rate:${bucket}`)) ?? [];
+        const i = hits.indexOf(at);
+        if (i === -1) continue;
+        hits.splice(i, 1);
+        await this.storage.put(`rate:${bucket}`, hits);
+      }
+    });
   }
 }

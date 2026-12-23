@@ -36,7 +36,7 @@ export async function checkPin(env: Env, request: Request, input: string): Promi
   const tag = (await sha256Hex(`xplora-mcp-app:pin-tag:${await encryptionKey(env)}:${pin}`)).slice(0, 32);
   const attempt = await vault.pinAttempt(client, tag);
   if (!attempt.ok) {
-    return { ok: false, message: `Too many wrong PINs. Try again in ${Math.ceil(attempt.retryAfterMs / 60_000)} minutes, or set a new OWNER_PIN in Cloudflare.` };
+    return { ok: false, message: `Too many wrong PINs. Try again in ${Math.ceil(attempt.retryAfterMs / 60_000)} minutes, or ${env.LOCAL ? "start over with npx -y xplora-mcp-app reset" : "set a new OWNER_PIN in Cloudflare"}.` };
   }
   if (!(await constantTimeEqual(input, pin))) return { ok: false, message: "That PIN isn't right." };
   await vault.pinCorrect(client, attempt.at);
