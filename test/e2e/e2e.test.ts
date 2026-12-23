@@ -31,6 +31,13 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     expect(worker.xplora.signIns).toBe(1);
   });
 
+  it("speaks the newest protocol, and the old one to an app that knows no other", async () => {
+    expect(app.getNegotiatedProtocolVersion()).toBe("2026-07-28");
+    const older = await connectApp(worker.origin, owner, undefined, "legacy");
+    expect(older.getNegotiatedProtocolVersion()).toBe("2025-11-25");
+    expect((await older.listTools()).tools).toEqual((await app.listTools()).tools);
+  });
+
   it("changes settings only behind the PIN", async () => {
     expect((await signIn(PASSWORD)).html).toContain("Enter your PIN again");
     expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
