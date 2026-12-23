@@ -13,25 +13,36 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { databaseFile, dir, dirVariable, name, socketPath, version } from "./about.js";
+import { databaseFile, dir, dirVariable, ID_LENGTH, name, serverId, socketPath, version } from "./about.js";
 import { clearFile } from "./storage.js";
 
 const START_MS = 15_000;
+const ANSWER_MS = Number(process.env["LOCAL_ANSWER_MS"] ?? 15_000);
+const NO_ANSWER = `${name} is running but doesn't answer. Restart this computer and try again.`;
 
-/** Tells the server what the connection is for. Null when there's none, or it's ending. */
+/** Tells the server what the connection is for. Null when there's none, it's ending, or another program answers in its place. */
 function dial(what: "mcp" | "setup" | "reset"): Promise<Socket | null> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const socket = connect(socketPath);
-    const stuck = setTimeout(() => socket.destroy(), START_MS);
-    // Leaves what follows "ok\n" for whoever reads next
-    const greeted = () => {
-      if (socket.read(3) === null) return;
+    let id = "";
+    const stuck = setTimeout(() => {
+      reject(new Error(NO_ANSWER));
+      socket.destroy();
+    }, ANSWER_MS);
+    // Leaves what follows the id for whoever reads next
+    const answered = () => {
+      const answer = socket.read(ID_LENGTH) as Buffer | null;
+      if (answer === null) return;
+      if (answer.toString() !== id) return void socket.destroy();
       clearTimeout(stuck);
-      socket.off("readable", greeted);
+      socket.off("readable", answered);
       resolve(socket);
     };
-    socket.on("readable", greeted);
-    socket.on("connect", () => socket.write(`${what} ${version}\n`));
+    socket.on("readable", answered);
+    socket.on("connect", () => {
+      id = serverId();
+      socket.write(`${what} ${version}\n`);
+    });
     socket.on("error", () => undefined);
     socket.once("close", () => {
       clearTimeout(stuck);
@@ -78,7 +89,7 @@ async function reset(): Promise<void> {
     running?.destroy();
     if (running || clearFile(databaseFile)) return;
   }
-  throw new Error(`${name} is running but doesn't answer. Restart this computer and try again.`);
+  throw new Error(NO_ANSWER);
 }
 
 function openInBrowser(url: string): void {

@@ -3,12 +3,13 @@
  * Worker is for all of them on Cloudflare. ./index.ts starts it and connects
  * each assistant to it; it ends by itself when nobody needs it.
  */
-import { chmodSync, mkdirSync, rmSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { PassThrough } from "node:stream";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport, serveStdio } from "@modelcontextprotocol/server/stdio";
-import { databaseFile, dir, socketPath, version } from "./about.js";
+import { databaseFile, dir, ID_LENGTH, idFile, socketPath, version } from "./about.js";
 import { app } from "./app.js";
 import { Objects, type ObjectClass } from "./objects.js";
 import { InUseError, Store } from "./storage.js";
@@ -59,34 +60,47 @@ async function main(): Promise<void> {
     objects.restart();
     return true;
   };
-  const web = await serve((request) => {
+  /** Page requests at work, such as a login that's being saved */
+  let working = 0;
+  const web = await serve(async (request) => {
     lastUsed = Date.now();
-    return app.pages(request, env, choosePin);
+    working += 1;
+    try {
+      return await app.pages(request, env, choosePin);
+    } finally {
+      working -= 1;
+    }
   }, Number(store.get("local", "port") ?? 0));
   store.put("local", "port", web.port);
   objects.start();
 
   const assistants = new Set<Socket>();
+  const id = randomBytes(ID_LENGTH / 2).toString("hex");
+  writeFileSync(idFile, id);
+  let ending = false;
   const stop = (last?: Socket) => {
+    ending = true;
     // Before letting go of the file: the next server puts its own socket there
     if (process.platform !== "win32") rmSync(socketPath, { force: true });
     store.close();
-    if (last) last.end("ok\n", () => process.exit(0));
+    if (last) last.end(id, () => process.exit(0));
     else process.exit(0);
   };
   const door = createServer((socket) => {
     socket.on("error", () => socket.destroy());
     firstLine(socket, (line, rest) => {
+      // Without the id, the command starts a new server
+      if (ending) return void socket.destroy();
       const [what, theirs] = line.split(" ");
       if (what === "reset") {
         store.clear();
         return stop(socket);
       }
       // After an update, the new version takes over once no assistant uses this one
-      if (theirs !== version && !assistants.size) return stop();
+      if (theirs !== version && !assistants.size && !working) return stop();
       lastUsed = Date.now();
-      socket.write("ok\n");
-      if (what === "setup") return void socket.end(web.origin + app.setupPath);
+      if (what === "setup") return void socket.end(id + web.origin + app.setupPath);
+      socket.write(id);
       assistants.add(socket);
       socket.once("close", () => {
         assistants.delete(socket);

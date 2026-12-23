@@ -24,7 +24,7 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 
 - `index.ts` is the command: it connects an assistant's stdio to the server, starting that first if needed, and has `setup` and `reset`. `daemon.ts` is the server: one background process for all assistants, because the class counts on running once. They meet at a socket in `~/.xplora-mcp-app` (`about.ts`), and a newer command replaces an older server that no assistant uses.
 - `objects.ts` runs the class and its alarms, `storage.ts` keeps its data in one SQLite file that also is the lock, `web.ts` serves the pages on 127.0.0.1, `choose-pin.ts` stands in for entering `OWNER_PIN` when deploying. `app.ts` is the only file about Xplora.
-- No OAuth: only this computer's user can reach the socket. `env.LOCAL` is set for the few texts that differ.
+- No OAuth: only this computer's user can reach the socket. A command goes on only when the answer is the id in the server's folder, because on Windows another account's program could take the socket's name while the server is off. `env.LOCAL` is set for the few texts that differ.
 - `src/local/` never imports `src/index.ts` or the OAuth library, and the Worker never imports `src/local/` (`test/local/apart.test.ts`).
 - What a tool says is the same in both. The one exception is about taking school mode or an alarm off a watch later (`removalNote`): the computer can be off then. Put anything else that differs in the README's section, or remove the difference.
 - The server stays as long as something has to be taken off a watch, however long that is. Timers stand still while a computer sleeps, so `objects.ts` looks at the clock every minute.
