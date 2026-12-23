@@ -54,6 +54,7 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 - The connect page names who gets access by the whole return address (`src/assistants.ts`), never by what an app calls itself.
 - That the PIN was right is never in a page, not even sealed: only in an HttpOnly cookie, for one path and, when connecting, for that one request.
 - Pages are for people who aren't technical: one question, about 15 words and never more than 40, what to do next in every error, details behind `ask()`. They meet WCAG 2.2 AA and work with password managers: never `autocomplete="off"` on a PIN or password, and one button in a form that has one. `test/pages.test.ts` calls `seePage` on every page.
+- A pressed button says that its answer is on its way, and a second press sends nothing: `BUSY_SCRIPT` in `src/html.ts`, on every page with a form, allowed by the hash beside it. One that waits for Xplora has words of its own (`takesLong`). It's only for the eyes: every form works without it, and the server handles two presses by itself. No test runs it, so try a change to it in a browser.
 
 ## Known and unknown
 

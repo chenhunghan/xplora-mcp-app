@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import type { Saved } from "./account.js";
 import { vaultOf, type Env } from "./env.js";
-import { ask, escapeHtml, field, page } from "./html.js";
+import { ask, escapeHtml, field, page, takesLong } from "./html.js";
 import { validTimeZone } from "./time.js";
 import type { Login } from "./xplora/api.js";
 
@@ -37,7 +37,7 @@ export function loginPage(env: Env, { sent, refused, expired, hidden, under = ""
       wrong: refused?.field === "account",
       attributes: `autocapitalize="none" spellcheck="false"`,
     })}${field({ name: "password", label: "Password", type: "password", autocomplete: "current-password", wrong: refused?.field === "password" })}</div>
-<div class="end"><button class="go">Log in</button>${ask("Is my password safe?", `It goes only from ${env.LOCAL ? "this computer" : "your own server"} to Xplora. The password itself isn't kept there, but a scrambled form of it that can log in too, so that's kept encrypted.`)}${under}</div></form>`,
+<div class="end"><button class="go"${takesLong("Logging in…", "Still logging in. It's taking longer than usual.")}>Log in</button>${ask("Is my password safe?", `It goes only from ${env.LOCAL ? "this computer" : "your own server"} to Xplora. The password itself isn't kept there, but a scrambled form of it that can log in too, so that's kept encrypted.`)}${under}</div></form>`,
   });
 }
 

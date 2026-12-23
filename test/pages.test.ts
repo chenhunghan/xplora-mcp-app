@@ -74,6 +74,7 @@ describe("connecting an assistant", () => {
 
     const second = await seePage(await me.submit("/authorize", { tx, pin: PIN }), "Connect", "2 Log in");
     expect([second.includes("Log in to Xplora"), hidden(second, "tx")]).toEqual([true, tx]);
+    expect(second).toContain(`data-busy="Logging in…" data-still="Still logging in. It&#39;s taking longer than usual."`);
     const send = (fields: object) => me.submit("/authorize", { tx, ...LOGIN, ...fields });
     const noCode = await seePage(await send({ account: "040 1234567" }), "Connect", "2 no country code");
     expect(noCode).toMatch(/id="account"[^>]* value="040 1234567"[^>]*aria-invalid/);
