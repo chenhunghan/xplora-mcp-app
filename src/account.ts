@@ -15,6 +15,8 @@ const REQUESTS = { limit: 300, windowMs: 3_600_000 };
 const SIGN_INS = { limit: 8, windowMs: 86_400_000 };
 /** Sign in again this long before the token ends */
 const EXPIRY_MARGIN_MS = 3_600_000;
+/** A second click on "Log in" can come this long after the first one was done */
+const SECOND_CLICK_MS = 10_000;
 
 /** Errors travel as data: class instances don't survive Durable Object RPC. */
 export type Answer = { ok: true; data: unknown; userId: string } | { ok: false; message: string; needsSetup?: boolean; maybeDone?: boolean; code?: string };
@@ -26,6 +28,9 @@ export interface LoginInfo {
   /** Xplora refused it since: it isn't tried again until the owner saves it again */
   refused: boolean;
 }
+
+/** `field` is what to correct, in the login form's words. */
+export type Saved = { ok: true } | { ok: false; message: string; field?: "account" | "password" };
 
 interface StoredLogin {
   login: Login;
@@ -50,6 +55,7 @@ function masked(l: Login): string {
 export class XploraAccount {
   private session: Session | null = null;
   private signingIn: Promise<Session> | null = null;
+  private saving: { login: string; saved: Promise<Saved>; until: number } | null = null;
   private answers = new Map<string, { at: number; answer: Promise<Sent> }>();
   /** Counts saved and removed logins, so a sign-in that started before one isn't kept after it */
   private epoch = 0;
@@ -62,15 +68,28 @@ export class XploraAccount {
     private now: () => number = Date.now,
   ) {}
 
-  /** Signs in once with a new login and keeps it only if that worked. */
-  async saveLogin(login: Login): Promise<{ ok: true } | { ok: false; message: string }> {
+  /** Signs in once with a new login and keeps it only if that worked. A form sent twice (a double click) is one sign-in too. */
+  saveLogin(login: Login): Promise<Saved> {
+    const same = JSON.stringify(login);
+    if (this.saving?.login === same && this.now() < this.saving.until) return this.saving.saved;
+    const saving = { login: same, saved: this.signInAndSave(login), until: Infinity };
+    this.saving = saving;
+    saving.saved.then(
+      // Without an answer from Xplora, trying again can help
+      (s) => (saving.until = s.ok || s.field ? this.now() + SECOND_CLICK_MS : 0),
+      () => (saving.until = 0),
+    );
+    return saving.saved;
+  }
+
+  private async signInAndSave(login: Login): Promise<Saved> {
     const room = await this.vault.rateLimit("sign-in", SIGN_INS.limit, SIGN_INS.windowMs);
-    if (!room.ok) return { ok: false, message: "Too many sign-ins today. Xplora blocks accounts that sign in too often, so this server waits until tomorrow." };
+    if (!room.ok) return { ok: false, message: "That's enough tries for today, or Xplora may block you. Try again tomorrow." };
     let session: Session;
     try {
       session = await this.api.signIn(login);
     } catch (err) {
-      return { ok: false, message: await this.explain(err, login) };
+      return { ok: false, ...(await this.explain(err, login)) };
     }
     const stored: StoredLogin = { login, savedAt: this.now(), refused: false };
     const [sealedLogin, sealedSession] = await Promise.all([this.sealer.seal("login", stored), this.sealer.seal("session", session)]);
@@ -80,15 +99,18 @@ export class XploraAccount {
     return { ok: true };
   }
 
-  private async explain(err: unknown, login: Login): Promise<string> {
-    if (!(err instanceof XploraError) || err.kind !== "auth") return err instanceof XploraError ? err.message : "Something went wrong signing in to Xplora.";
+  private async explain(err: unknown, login: Login): Promise<{ message: string; field?: "account" | "password" }> {
+    const kind = err instanceof XploraError ? err.kind : "unreachable";
+    if (kind === "slow-down") return { message: "Xplora is turning us away right now. Wait an hour or two, then try again." };
+    if (kind !== "auth") return { message: "Xplora didn't answer. Try again in a few minutes." };
     switch (await this.api.checkAccount(login).catch(() => "exists" as const)) {
       case "key-refused":
-        return "Xplora no longer accepts the app key this server uses, so no password would work. The server needs an update.";
+        return { message: "Xplora changed something, so no password works here now. This needs an update: try again in a day or two." };
       case "unknown-account":
-        return "Xplora knows no account with that email or phone number.";
+        return { message: login.email ? "Xplora doesn't know that email. Use the one from the Xplora app." : "Xplora doesn't know that number. Write it like +358 40 123 4567.", field: "account" };
       default:
-        return "Xplora refused this password. If you're sure it's right, wait before trying again: a blocked account gets the same answer.";
+        // A blocked account gets the same answer as a wrong password
+        return { message: "Xplora didn't accept that password. Check it and try again. If you're sure it's right, wait until tomorrow.", field: "password" };
     }
   }
 
@@ -99,7 +121,15 @@ export class XploraAccount {
 
   async forgetLogin(): Promise<void> {
     this.forgetInMemory();
-    await Promise.all([this.storage.delete("login"), this.storage.delete("session")]);
+    this.saving = null;
+    await Promise.all([this.storage.delete("login"), this.storage.delete("session"), this.storage.delete("time-zone")]);
+  }
+
+  /** Without signing in again. In a record of its own, which counts over the login's, so a sign-in that's under way can't put the old one back. */
+  async setTimeZone(timeZone: string): Promise<void> {
+    const sealed = await this.sealer.seal("time-zone", timeZone);
+    // The login may have been removed meanwhile, and the next one starts with its own
+    if (await this.storage.get("login")) await this.storage.put("time-zone", sealed);
   }
 
   /** `latest` skips a reused answer. */
@@ -211,8 +241,9 @@ export class XploraAccount {
     }
   }
 
-  private storedLogin(): Promise<StoredLogin | null> {
-    return this.open<StoredLogin>("login");
+  private async storedLogin(): Promise<StoredLogin | null> {
+    const [stored, timeZone] = await Promise.all([this.open<StoredLogin>("login"), this.open<string>("time-zone")]);
+    return stored && timeZone ? { ...stored, login: { ...stored.login, timeZone } } : stored;
   }
 
   /** A record sealed under another key can't be read any more: the same as none. */

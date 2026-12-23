@@ -52,16 +52,65 @@ describe("signing in to Xplora", () => {
 
   it("keeps the working login when a new one is refused, and says why", async () => {
     const { xplora, account } = await signedIn();
-    expect(await account.saveLogin(login("wrong"))).toMatchObject({ ok: false, message: expect.stringContaining("refused this password") });
-    expect(await account.saveLogin({ ...login(), email: "other@example.com" })).toMatchObject({ ok: false, message: expect.stringContaining("no account") });
+    expect(await account.saveLogin(login("wrong"))).toMatchObject({ ok: false, field: "password", message: expect.stringContaining("accept that password") });
+    expect(await account.saveLogin({ ...login(), email: "other@example.com" })).toMatchObject({ ok: false, field: "account", message: expect.stringContaining("know that email") });
     xplora.keyAccepted = false;
     expect(await account.saveLogin(login())).toMatchObject({ ok: false, message: expect.stringContaining("needs an update") });
     expect(await account.request("devices")).toMatchObject({ ok: true });
   });
 
+  it("happens once for a form that's sent twice", async () => {
+    const { account, xplora, clock } = family();
+    expect(await Promise.all([account.saveLogin(login()), account.saveLogin(login())])).toEqual([{ ok: true }, { ok: true }]);
+    expect(xplora.signIns).toBe(1);
+    // The second click can also come when the first one is done, while the app is still being connected
+    expect(await account.saveLogin(login())).toEqual({ ok: true });
+    expect(xplora.signIns).toBe(1);
+    await Promise.all([account.saveLogin(login("wrong")), account.saveLogin(login())]);
+    expect(xplora.signIns).toBe(3);
+    clock.now += 60_000;
+    await account.saveLogin(login());
+    expect(xplora.signIns).toBe(4);
+    await account.forgetLogin();
+    await account.saveLogin(login());
+    expect([xplora.signIns, (await account.loginInfo())?.refused]).toEqual([5, false]);
+  });
+
+  it("isn't tried again at once with what Xplora just refused, but is when Xplora didn't answer", async () => {
+    const { account, xplora, clock } = family();
+    const refused = await account.saveLogin(login("wrong"));
+    expect(refused).toMatchObject({ ok: false, field: "password" });
+    expect(await account.saveLogin(login("wrong"))).toEqual(refused);
+    expect(xplora.signIns).toBe(1);
+    clock.now += 60_000;
+    await account.saveLogin(login("wrong"));
+    expect(xplora.signIns).toBe(2);
+    xplora.failNext = () => "drop";
+    expect(await account.saveLogin(login())).toMatchObject({ ok: false });
+    expect(await account.saveLogin(login())).toEqual({ ok: true });
+  });
+
+  it("isn't needed for another time zone, which stays when logging in again, also when that had started before", async () => {
+    const { account, xplora, restart, storage, clock } = await signedIn();
+    await account.setTimeZone("Asia/Tokyo");
+    expect(await restart().loginInfo()).toMatchObject({ timeZone: "Asia/Tokyo" });
+    expect(JSON.stringify([...storage.data])).not.toContain("Tokyo");
+    expect(xplora.signIns).toBe(1);
+    clock.now += 60_000;
+    const again = account.saveLogin(login());
+    await account.setTimeZone("Europe/Lisbon");
+    expect([await again, xplora.signIns]).toEqual([{ ok: true }, 2]);
+    expect(await account.loginInfo()).toMatchObject({ timeZone: "Europe/Lisbon" });
+    const late = account.setTimeZone("Asia/Tokyo");
+    await account.forgetLogin();
+    await late;
+    await account.saveLogin(login());
+    expect(await account.loginInfo()).toMatchObject({ timeZone: "Europe/Helsinki" });
+  });
+
   it("stops after eight in a day", async () => {
     const { account, xplora, clock } = family();
-    for (let i = 0; i < 9; i++) await account.saveLogin(login("wrong"));
+    for (let i = 0; i < 9; i++) await account.saveLogin(login(`wrong ${i}`));
     expect(xplora.signIns).toBe(8);
     clock.now += DAY + 1;
     expect(await account.saveLogin(login())).toEqual({ ok: true });
@@ -75,7 +124,7 @@ describe("signing in to Xplora", () => {
     await account.forgetLogin();
     await slow;
     expect(await account.request("devices", {}, true)).toMatchObject({ ok: false, needsSetup: true });
-    expect([...storage.data.keys()].filter((k) => k === "login" || k === "session")).toEqual([]);
+    expect([...storage.data.keys()].filter((k) => k === "login" || k === "session" || k === "time-zone")).toEqual([]);
   });
 
   it("stores nothing readable", async () => {

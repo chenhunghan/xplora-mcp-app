@@ -28,7 +28,7 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     expect((await signIn(PASSWORD)).html).toContain("Enter your PIN again");
     expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
     expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("No Xplora account yet");
-    expect((await signIn("wrong")).html).toContain("refused this password");
+    expect((await signIn("wrong")).html).toContain("accept that password");
     const saved = (await signIn(PASSWORD)).html;
     expect(saved).toContain("Signed in to Xplora and saved");
     expect(saved).not.toContain(EMAIL);
