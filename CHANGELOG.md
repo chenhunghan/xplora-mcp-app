@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.4.1...xplora-mcp-app-v0.5.0) (2026-12-23)
+
+
+### Features
+
+* show at once that a pressed button's answer is on its way ([#13](https://github.com/chenhunghan/xplora-mcp-app/issues/13)) ([890bb08](https://github.com/chenhunghan/xplora-mcp-app/commit/890bb083d53abb9ea9c643ad1953ae8c99af6c9b))
+
+
+### Bug Fixes
+
+* tell Muse that the token address is also for refreshing access ([890bb08](https://github.com/chenhunghan/xplora-mcp-app/commit/890bb083d53abb9ea9c643ad1953ae8c99af6c9b))
+
 ## [0.4.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.4.0...xplora-mcp-app-v0.4.1) (2026-12-23)
 
 

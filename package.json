@@ -1,6 +1,6 @@
 {
   "name": "xplora-mcp-app",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "mcpName": "io.github.chenhunghan/xplora-mcp-app",
   "description": "MCP server for Xplora kids' watches: ask Claude, ChatGPT or another AI assistant where the kids are, read and send messages, set school mode and alarms. Runs on your own computer or your own Cloudflare Worker. Unofficial, not affiliated with Xplora.",
   "keywords": [
