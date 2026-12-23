@@ -36,6 +36,8 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 - This repository is public and deploys nothing. The Deploy to Cloudflare button makes each person a private copy, which Cloudflare builds from (the owner's is `xplora-mcp-app-deployment`).
 - Conventional commits (`feat:`, `fix:`, …). release-please opens a release pull request from them; merging it tags `xplora-mcp-app-vX.Y.Z` and publishes the command to npm. Copies check for the tag daily, and `npx` gets the newest package.
 - npm trusts the workflow `release-please.yml` of this repository (trusted publishing), so no token is stored. Don't rename that file. Its job `npm` may publish, so it installs and builds nothing: it takes what the job `package` tested and packed.
+- `server.json` is the entry in the official MCP registry, sent by the job `registry` at each release (GitHub's sign-in, no token). The registry checks that `mcpName` in the npm package is the same name. It gives no `remotes`: a server's address is each person's own, and an entry with one looks like a hosted server.
+- To be found: `glama.json` lets the owner claim the Glama listing, and the README's first lines and questions use the words people search for. Claim nothing there that isn't true.
 - The build script is called `build:local`, not `build`: Cloudflare would run that one before each deploy.
 - The button drops `.github/`, so the update workflow is also in `docs/`: change both together. `/setup` links to GitHub's editor with it filled in while `UPDATES_OFF` is set.
 - A copy's `wrangler.jsonc` holds its resource ids and is merged by the new release's `scripts/merge-wrangler.mjs`.

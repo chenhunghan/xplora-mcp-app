@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chenhunghan/xplora-mcp-app",
+  "title": "Xplora kids' watches (unofficial, self-hosted)",
+  "description": "Unofficial: your kids' Xplora watches. Location, chat, school mode, alarms. You run it yourself.",
+  "repository": {
+    "url": "https://github.com/chenhunghan/xplora-mcp-app",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/chenhunghan/xplora-mcp-app#readme",
+  "version": "0.4.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "xplora-mcp-app",
+      "version": "0.4.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
