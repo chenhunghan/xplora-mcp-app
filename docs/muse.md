@@ -19,7 +19,8 @@ address exactly:
 - Scopes: none
 
 Then give the user the sign-in link. They enter their PIN on the server's own
-page. If a tool says no Xplora account is set up, send them to
+page, and the first time their Xplora login too. If a tool says no Xplora
+account is set up, or that Xplora refused the login, send them to
 `https://<host>/setup`.
 
 Never ask for the PIN or the Xplora password in chat.

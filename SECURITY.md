@@ -4,7 +4,7 @@ xplora-mcp-app holds a login that shows where children are, so security reports 
 
 ## Reporting a vulnerability
 
-Use **Report a vulnerability** on this repository's *Security* tab. Please don't open a public issue. Say what you found, how to reproduce it, and the version (on Cloudflare, at the bottom of your server's start page). Never include a real login, PIN, or anyone's location or messages.
+Use **Report a vulnerability** on this repository's *Security* tab. Please don't open a public issue. Say what you found, how to reproduce it, and the version (under *Who made this?* on your server's start page or in Settings). Never include a real login, PIN, or anyone's location or messages.
 
 Fixes ship as a release. Servers with automatic updates pick it up within a day, or at once from *Actions → Update xplora-mcp-app*. On your own computer, restarting your assistants gets it.
 

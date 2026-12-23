@@ -12,6 +12,7 @@ A self-hosted MCP server for the owner's kids' Xplora watches: remote, on a Clou
 - `src/temporary.ts`: school mode for now and alarms that ring once. Xplora only has weekly ones, so the Durable Object's alarm removes them when they're over.
 - `src/account.ts`: the one Xplora sign-in and the short-lived answer cache; runs in the Durable Object `XploraVault` (`src/vault-do.ts`), instance "owner". Instance "keyring" holds the generated encryption key.
 - `src/vault.ts`: rate limits, PIN lockout.
+- The pages, one question each: `src/landing.ts` (`/`: which assistant, copy the address, where it goes), `src/authorize.ts` (connecting: PIN, then the Xplora login if none works), `src/setup.ts` (`/setup`: PIN, a list, `?show=` for each question), `src/login.ts` (the Xplora login, for both). `src/assistants.ts`: the assistants known by their return address. `src/html.ts` is the design. `src/pin.ts`: the PIN, and the cookie that stands in for it afterwards.
 - `src/xplora/operations.ts`: the only requests the server can make. `src/xplora/api.ts`: HTTP, auth, errors. `src/xplora/read.ts`: lenient parsers.
 - `test/emulator/`: Xplora imitated, and checked against what a real account answered (`observed.json`). `test/e2e/`: the bundle wrangler would deploy, in Miniflare; any request that isn't to Xplora or for a map image fails it.
 - `scripts/probe.mts`: the owner runs it against the real account; it prints shapes only. Its questions are in `scripts/survey.mts`, which the emulator's test asks too.
@@ -23,8 +24,8 @@ A self-hosted MCP server for the owner's kids' Xplora watches: remote, on a Clou
 The same Durable Object class, tools and pages as on Cloudflare; `src/local/` only stands in for what Cloudflare provides.
 
 - `index.ts` is the command: it connects an assistant's stdio to the server, starting that first if needed, and has `setup` and `reset`. `daemon.ts` is the server: one background process for all assistants, because the class counts on running once. They meet at a socket in `~/.xplora-mcp-app` (`about.ts`), and a newer command replaces an older server that no assistant uses.
-- `objects.ts` runs the class and its alarms, `storage.ts` keeps its data in one SQLite file that also is the lock, `web.ts` serves the pages on 127.0.0.1, `choose-pin.ts` stands in for entering `OWNER_PIN` when deploying. `app.ts` is the only file about Xplora.
-- No OAuth: only this computer's user can reach the socket. A command goes on only when the answer is the id in the server's folder, because on Windows another account's program could take the socket's name while the server is off. `env.LOCAL` is set for the few texts that differ.
+- `objects.ts` runs the class and its alarms, `storage.ts` keeps its data in one SQLite file that also is the lock, `web.ts` serves the pages on 127.0.0.1, `choose-pin.ts` stands in for entering `OWNER_PIN` when deploying, and is the first page there. Only it and `app.ts` are about Xplora.
+- No OAuth: only this computer's user can reach the socket. A command goes on only when the answer is the id in the server's folder, because on Windows another account's program could take the socket's name while the server is off. `env.LOCAL` is set for the few texts that differ, and the settings leave out the assistants.
 - `src/local/` never imports `src/index.ts` or the OAuth library, and the Worker never imports `src/local/` (`test/local/apart.test.ts`).
 - What a tool says is the same in both. The one exception is about taking school mode or an alarm off a watch later (`removalNote`): the computer can be off then. Put anything else that differs in the README's section, or remove the difference.
 - The server stays as long as something has to be taken off a watch, however long that is. Timers stand still while a computer sleeps, so `objects.ts` looks at the clock every minute.
@@ -45,9 +46,12 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 - Never log requests, tool arguments, answers, tokens or logins. Observability is off in `wrangler.jsonc`.
 - Real credentials never go into chat, the repo or logs. The owner enters them on `/setup` or in the probe. Tests never contact Xplora, never use the real `~/.xplora-mcp-app` and never open a browser: use `test/local/support/computer.ts`.
 - Xplora blocks heavy users (support named 3,000 requests an hour). Nothing polls on its own; the only thing that runs unasked is removing what `src/temporary.ts` added. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
-- Every connected app can use every tool: no switch, and nothing tells the app to ask first, by the owner's choice. The connect page says so. Sending and changing are capped per hour, are never retried except after a refused token, and say so when the outcome is unknown.
+- Every connected app can use every tool: no switch, and nothing tells the app to ask first, by the owner's choice. The connect page says what it can do. Sending and changing are capped per hour, are never retried except after a refused token, and say so when the outcome is unknown.
 - On Cloudflare, the Durable Objects stay in the EU jurisdiction. Changing that, or their names, on a deployed server loses the login.
 - `E000004` means a dead token, a wrong password, a blocked account or a retired app key: don't claim to know which.
+- The connect page names who gets access by the whole return address (`src/assistants.ts`), never by what an app calls itself.
+- That the PIN was right is never in a page, not even sealed: only in an HttpOnly cookie, for one path and, when connecting, for that one request.
+- Pages are for people who aren't technical: one question, about 15 words and never more than 40, what to do next in every error, details behind `ask()`. They meet WCAG 2.2 AA and work with password managers: never `autocomplete="off"` on a PIN or password, and one button in a form that has one. `test/pages.test.ts` calls `seePage` on every page.
 
 ## Known and unknown
 
@@ -59,7 +63,8 @@ Seen since the first deploy: Xplora accepts requests from Cloudflare's addresses
 
 ## Working here
 
-- `npm run check`, `npm run lint`, `npm test`. The Worker: `.dev.vars` with `OWNER_PIN=…`, `npm run dev`, http://localhost:8787/setup. The command: `npm run build:local`, then `XPLORA_MCP_APP_DIR=<a new folder> node dist/local/index.js setup`.
+- `npm run check`, `npm run lint`, `npm test`. The Worker: `.dev.vars` with `OWNER_PIN=…`, `npm run dev`, http://localhost:8787. The command: `npm run build:local`, then `XPLORA_MCP_APP_DIR=<a new folder> node dist/local/index.js setup`.
+- `PAGES_OUT=<file> npx vitest run test/pages.test.ts` saves every page, to look at them all.
 - The command has to work on the oldest Node.js in `engines`; wrangler needs a newer one, so CI runs only `test/local` there.
 - Dependencies are pinned exactly, at the latest versions, with a clean `npm audit`.
 - Comments: only a non-obvious why.
