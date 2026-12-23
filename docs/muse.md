@@ -11,7 +11,8 @@ address exactly:
 - MCP endpoint and resource: `https://<host>/mcp` (Streamable HTTP)
 - `authorization_url`: `https://<host>/authorize`
 - `registration_url`: `https://<host>/register`, never `/token`
-- Token: `https://<host>/token`, only for exchanging the code after sign-in
+- Token: `https://<host>/token`, for exchanging the code after sign-in
+  and for refreshing access later, never for registering
 - `redirect_uri`: Muse's own callback
 - `issuer_domain`, `domains` and API host: `<host>`
 - Auth: OAuth 2.0 authorization code + PKCE, dynamic client registration
