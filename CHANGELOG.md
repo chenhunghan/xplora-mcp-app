@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.3.0...xplora-mcp-app-v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **updater:** keep resource IDs next to a trailing comma or comment ([#4](https://github.com/chenhunghan/xplora-mcp-app/issues/4)) ([6ee271f](https://github.com/chenhunghan/xplora-mcp-app/commit/6ee271f22449e0db752a9c24ef927d9166871b83))
+
 ## [0.3.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.2.1...xplora-mcp-app-v0.3.0) (2026-12-22)
 
 
