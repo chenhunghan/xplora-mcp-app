@@ -72,7 +72,7 @@ export const app: App<Env> = {
     if (new URL(request.url).pathname !== "/setup") return new Response("Not found", { status: 404 });
     if (!env.OWNER_PIN) {
       if (request.headers.has("X-Together")) await together();
-      return choosePinPage(request, choosePin);
+      return (await choosePinPage(request, choosePin)) ?? new Response("There's a PIN already", { status: 409 });
     }
     return Response.json({ pin: (await counter(env).about()).pin, from: request.headers.get("CF-Connecting-IP"), cookies: request.headers.get("Cookie") });
   },

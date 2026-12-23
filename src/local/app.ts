@@ -5,7 +5,7 @@ import { createServer } from "../server.js";
 import { site } from "../site.js";
 import { XploraVault } from "../vault-do.js";
 import { version } from "./about.js";
-import { choosePinPage, isNewPin } from "./choose-pin.js";
+import { choosePinPage } from "./choose-pin.js";
 import type { App } from "./daemon.js";
 
 export const app: App<Env> = {
@@ -15,7 +15,8 @@ export const app: App<Env> = {
   pages: async (request, env, choosePin) => {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return new Response(null, { status: 303, headers: { Location: "/setup" } });
-    if (pathname === "/setup" && (!env.OWNER_PIN || (await isNewPin(request)))) return choosePinPage(request, choosePin);
+    const chosen = pathname === "/setup" && !env.OWNER_PIN && (await choosePinPage(request.clone(), choosePin));
+    if (chosen) return chosen;
     return site(request, env, version);
   },
   server: (env, origin) =>

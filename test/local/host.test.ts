@@ -312,16 +312,15 @@ describe("its pages", { timeout: 20_000 }, () => {
     expect(await seen()).toMatchObject({ pin: "123456" });
   });
 
-  it("keep the first PIN when two are chosen at once, and tell the other that it isn't saved", async () => {
+  it("keep the first PIN when two are chosen at once, and know which one that was", async () => {
     const a = await assistant();
     const origin: string = await a.call("origin");
     const choose = async (pin: string) => {
       const res = await fetch(`${origin}/setup`, { method: "POST", headers: { Origin: origin, "X-Together": "1" }, body: new URLSearchParams({ "new-pin": pin, again: pin }), redirect: "manual" });
-      return { pin, status: res.status, html: await res.text() };
+      return { pin, status: res.status };
     };
     const [kept, other] = (await Promise.all([choose("111111"), choose("222222")])).sort((x, y) => x.status - y.status);
     expect([kept!.status, other!.status]).toEqual([303, 409]);
-    expect(other!.html).toContain("wasn't saved");
     expect((await a.call("about")).pin).toBe(kept!.pin);
   });
 

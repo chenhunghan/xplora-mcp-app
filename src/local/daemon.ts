@@ -23,7 +23,7 @@ export interface App<Env> {
   env: (namespace: (className: string) => DurableObjectNamespace<never>, pin?: string) => Env;
   /**
    * Its pages. `choosePin` keeps the owner's PIN, which on Cloudflare is set
-   * when deploying. False when there is one by now.
+   * when deploying, unless there is one by now. It says whether this is the one.
    */
   pages: (request: Request, env: Env, choosePin: (pin: string) => boolean) => Promise<Response>;
   setupPath: string;
@@ -54,11 +54,12 @@ async function main(): Promise<void> {
   let lastUsed = Date.now();
   // Nothing is awaited here: of two forms sent at once, the first one's PIN stays
   const choosePin = (pin: string) => {
-    if (store.get("local", "pin") !== undefined) return false;
-    store.put("local", "pin", pin);
-    Object.assign(env, bindings());
-    objects.restart();
-    return true;
+    if (store.get("local", "pin") === undefined) {
+      store.put("local", "pin", pin);
+      Object.assign(env, bindings());
+      objects.restart();
+    }
+    return store.get("local", "pin") === pin;
   };
   /** Page requests at work, such as a login that's being saved */
   let working = 0;

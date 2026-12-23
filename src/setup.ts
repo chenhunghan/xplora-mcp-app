@@ -146,6 +146,8 @@ export async function handleSetup(request: Request, env: Env): Promise<Response>
   } catch {
     return pinPage("This form couldn't be read.");
   }
+  // From ./local/choose-pin.ts, a second click or another tab. Not whether it's the right one: only the limited form below says that.
+  if (data.has("new-pin")) return pinPage("You already have a PIN. Enter the first one you chose.");
   const action = data.get("action");
   if (action === "pin") {
     const pin = await checkPin(env, request, String(data.get("pin") ?? ""));
