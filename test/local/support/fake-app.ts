@@ -59,6 +59,9 @@ const together = () =>
     go();
   });
 
+/** How many assistants' sessions are open */
+let sessions = 0;
+
 const counter = (env: Env) => env.COUNTER.get(env.COUNTER.idFromName("one"));
 
 export const app: App<Env> = {
@@ -69,21 +72,21 @@ export const app: App<Env> = {
     if (new URL(request.url).pathname !== "/setup") return new Response("Not found", { status: 404 });
     if (!env.OWNER_PIN) {
       if (request.headers.has("X-Together")) await together();
-      let kept: unknown;
-      const res = await choosePinPage(request, (pin) => (kept = choosePin(pin)));
-      res.headers.set("X-Kept", String(kept));
-      return res;
+      return choosePinPage(request, choosePin);
     }
     return Response.json({ pin: (await counter(env).about()).pin, from: request.headers.get("CF-Connecting-IP"), cookies: request.headers.get("Cookie") });
   },
   server: (env, origin) => {
     const server = new McpServer({ name: "fake", version: "1" });
+    sessions += 1;
+    server.server.onclose = () => (sessions -= 1);
     const methods = counter(env) as unknown as Record<string, (arg?: unknown) => Promise<unknown>>;
     const tool = (name: string, run: (arg: unknown) => unknown) =>
       server.registerTool(name, { inputSchema: z.object({ arg: z.any().optional() }) }, async ({ arg }) => ({ content: [{ type: "text", text: JSON.stringify((await run(arg)) ?? null) }] }));
     for (const name of ["about", "keep", "ringIn", "failNext", "rung", "careless"]) tool(name, (arg) => methods[name]!(arg));
     tool("add", (times) => Promise.all(Array.from({ length: Number(times ?? 1) }, () => methods["add"]!())));
     tool("origin", () => origin);
+    tool("sessions", () => sessions);
     return server;
   },
   waitsFor: (alarm) => alarm - Date.now() < 60_000,

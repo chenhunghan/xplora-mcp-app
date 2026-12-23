@@ -77,6 +77,8 @@ describe("on the owner's computer", { timeout: 20_000 }, () => {
     expect((await owner.open("/setup")).html).toContain("Choose a PIN");
     expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("Choose at least 6");
     expect((await owner.submit("/setup", { "new-pin": PIN, again: PIN })).status).toBe(303);
+    // From another tab, whichever PIN it is: whether it's the right one is only for the limited form to say
+    for (const pin of ["999999", PIN]) expect((await owner.submit("/setup", { "new-pin": pin, again: pin })).html).toContain("You already have a PIN");
     expect((await owner.open("/setup")).html).toContain("Enter this server's PIN");
     expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
     const { html } = await owner.submit("/setup", { action: "pin", pin: PIN });

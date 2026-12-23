@@ -2,16 +2,25 @@
 import { page } from "../html.js";
 import { PIN_MIN_LENGTH, sameOrigin } from "../pin.js";
 
-export async function choosePinPage(request: Request, save: (pin: string) => void): Promise<Response> {
+/** Whether this is the form below, also when it comes after there's a PIN. */
+export async function isNewPin(request: Request): Promise<boolean> {
+  return request.method === "POST" && !!(await request.clone().formData().catch(() => null))?.has("new-pin");
+}
+
+/** `save` says false when there's a PIN already. */
+export async function choosePinPage(request: Request, save: (pin: string) => boolean): Promise<Response> {
   if (request.method !== "POST") return form();
   if (!sameOrigin(request)) return form("This form must be sent from this page.");
   const data = await request.formData().catch(() => null);
   const pin = String(data?.get("new-pin") ?? "");
   if (pin.length < PIN_MIN_LENGTH) return form(`Choose at least ${PIN_MIN_LENGTH} characters.`);
   if (pin !== data?.get("again")) return form("The two PINs differ.");
-  save(pin);
-  // To the page that asks for the PIN: another form may have been first
-  return new Response(null, { status: 303, headers: { Location: request.url } });
+  if (save(pin)) return new Response(null, { status: 303, headers: { Location: request.url } });
+  return page({
+    title: "You already have a PIN",
+    status: 409,
+    body: `<h1>You already have a PIN</h1><p>You chose it with an earlier click or in another tab, and that one counts. What you typed now wasn't saved.</p><p><a href="/setup">Continue</a></p>`,
+  });
 }
 
 function form(error?: string): Response {
