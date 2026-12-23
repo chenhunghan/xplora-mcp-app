@@ -141,8 +141,9 @@ it("stays to take something off a watch, or does it when it's next started", { t
   const { xplora, mine } = await home();
   try {
     const briefly = { LOCAL_LINGER_MS: "300" };
-    await setUp(mine, briefly);
+    // Connected first, or the server could end while it's being set up
     const { client } = await mine.assistant(briefly);
+    await setUp(mine, briefly);
     const clock = (ms: number) => new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" }).format(Date.now() + ms);
     const eero = xplora.kids[1]!;
     for (const [name, args] of [["xplora_school_mode_now", { action: "start", until: clock(3_600_000) }], ["xplora_alarm", { action: "add", once: true, at: clock(7_200_000) }]] as const) {
