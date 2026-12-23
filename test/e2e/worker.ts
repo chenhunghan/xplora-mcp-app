@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { convertV4MiniflareOptions, Miniflare, Response, type Request } from "miniflare";
 import { unstable_getMiniflareWorkerOptions } from "wrangler";
+import { outside } from "../emulator/outside.js";
 import { XploraEmulator } from "../emulator/xplora.js";
-
-export const PIN = "246810";
+import { PIN } from "./browser.js";
 
 function build(): { path: string; contents: string }[] {
   const dir = mkdtempSync(join(tmpdir(), "xplora-e2e-"));
@@ -32,21 +32,11 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-export async function startWorker() {
-  const xplora = new XploraEmulator();
-  const strays: string[] = [];
-  const outside = async (req: Request): Promise<Response> => {
-    const url = new URL(req.url);
-    // The map: only a square's number and the program's name may leave
-    if (url.origin === "https://tile.openstreetmap.org" && /^\/\d+\/\d+\/\d+\.png$/.test(url.pathname) && !req.headers.has("cookie") && !req.headers.has("referer")) {
-      return new Response(Buffer.from("89504e470d0a1a0a", "hex"), { headers: { "content-type": "image/png" } });
-    }
-    if (url.href !== "https://api.prod.myxplora.com/api/") {
-      strays.push(`${req.method} ${url.host}${url.pathname}`);
-      return new Response("Blocked by the test", { status: 599 });
-    }
-    const r = xplora.handle(new Headers([...req.headers] as [string, string][]), await req.text());
-    return r === "drop" ? Response.error() : new Response(r.body, { status: r.status, headers: { "content-type": "application/json" } });
+export async function startWorker(xplora = new XploraEmulator()) {
+  const { strays, answer } = outside(xplora);
+  const outboundService = async (req: Request): Promise<Response> => {
+    const r = answer(req.method, req.url, new Headers([...req.headers] as [string, string][]), await req.text());
+    return r === "drop" ? Response.error() : new Response(r.body, { status: r.status, headers: { "content-type": r.type } });
   };
   const { workerOptions } = unstable_getMiniflareWorkerOptions("wrangler.jsonc");
   const options = convertV4MiniflareOptions({
@@ -54,7 +44,7 @@ export async function startWorker() {
     modules: build().map((m) => ({ type: m.path.endsWith(".js") ? ("ESModule" as const) : ("Text" as const), ...m })),
     // Over a developer's own .dev.vars, which wrangler reads too
     bindings: { ...(workerOptions.bindings as Record<string, string>), OWNER_PIN: PIN, TOKEN_ENCRYPTION_KEY: "" },
-    outboundService: outside,
+    outboundService,
     host: "127.0.0.1",
     port: await freePort(),
   });

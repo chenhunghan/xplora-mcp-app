@@ -1,10 +1,28 @@
 {
   "name": "xplora-mcp-app",
   "version": "0.3.1",
-  "private": true,
-  "description": "Self-hosted remote MCP server for Xplora kids' watches, on Cloudflare Workers. Unofficial, not affiliated with Xplora.",
+  "description": "Kids' Xplora watches for any AI assistant, as an MCP server on your own computer or your own Cloudflare Worker. Unofficial, not affiliated with Xplora.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "xplora",
+    "kids",
+    "watch"
+  ],
+  "homepage": "https://github.com/chenhunghan/xplora-mcp-app#readme",
+  "bugs": "https://github.com/chenhunghan/xplora-mcp-app/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chenhunghan/xplora-mcp-app.git"
+  },
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "xplora-mcp-app": "dist/local/index.js"
+  },
+  "files": [
+    "dist/local"
+  ],
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "node scripts/update-bootstrap.mjs && wrangler deploy --var \"UPDATES_OFF:$(node scripts/update-bootstrap.mjs --var)\"",
@@ -12,26 +30,27 @@
     "lint": "oxlint",
     "test": "vitest run",
     "build:check": "wrangler deploy --dry-run --outdir dist",
+    "build:local": "node scripts/build-local.mts",
+    "prepack": "npm run build:local",
     "probe": "node scripts/probe.mts"
   },
   "engines": {
     "node": ">=22.18"
   },
-  "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.5.0",
-    "@modelcontextprotocol/server": "2.6.0",
-    "zod": "4.6.7"
-  },
   "devDependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@cloudflare/workers-types": "5.20261217.1",
     "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
     "graphql": "17.1.0",
     "miniflare": "5.20261217.1",
     "oxlint": "1.99.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wrangler": "4.177.0"
+    "wrangler": "4.177.0",
+    "zod": "4.6.7"
   },
   "allowScripts": {
     "workerd@1.20261217.1": true

@@ -30,6 +30,8 @@ export interface ServerOptions {
   version: string;
   account: Account;
   sealer: Sealer;
+  /** Added to the answer when something is put on a watch that this server takes off later: what could keep it from that */
+  removalNote?: string;
   sleep?: (ms: number) => Promise<unknown>;
 }
 
@@ -52,7 +54,7 @@ const INSTRUCTIONS = `The user's kids' Xplora watches: where the kids are, their
 - Never repeat a call that sends or changes something when its answer says it may have gone through.
 - Don't check in a loop: Xplora blocks accounts that ask too often.`;
 
-export function createServer({ origin, version, account, sealer, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: ServerOptions): McpServer {
+export function createServer({ origin, version, account, sealer, removalNote, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: ServerOptions): McpServer {
   const server = new McpServer({ name: "xplora-mcp-app", title: "Xplora watches (unofficial)", version }, { instructions: INSTRUCTIONS });
 
   const ask = async (name: OperationName, variables: Record<string, unknown> = {}, latest = false) => {
@@ -301,6 +303,6 @@ export function createServer({ origin, version, account, sealer, sleep = (ms) =>
       }),
   );
 
-  registerChanges(server, { origin, account, ask, one, timeZone });
+  registerChanges(server, { origin, account, ask, one, timeZone, removalNote });
   return server;
 }

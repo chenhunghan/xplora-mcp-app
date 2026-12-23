@@ -1,6 +1,7 @@
 /** What a person does on the server's own pages, and an app that signs in through them. */
 import { Client, StreamableHTTPClientTransport, UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/client";
-import { PIN } from "./worker.js";
+
+export const PIN = "246810";
 
 export class Browser {
   private cookie = "";

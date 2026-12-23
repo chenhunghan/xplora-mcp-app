@@ -36,9 +36,11 @@ export interface Tools {
   ask: (name: OperationName, variables?: Record<string, unknown>, latest?: boolean) => Promise<{ data: unknown; userId: string }>;
   one: (name?: string, latest?: boolean) => Promise<read.Child>;
   timeZone: () => Promise<string>;
+  removalNote: string | undefined;
 }
 
-export function registerChanges(server: McpServer, { origin, account, ask, one, timeZone }: Tools): void {
+export function registerChanges(server: McpServer, { origin, account, ask, one, timeZone, removalNote }: Tools): void {
+  const removedLater = (done: string) => (removalNote ? `${done} (${removalNote})` : done);
   /** Runs one change, never repeated. `check` says where to see whether it went through. */
   const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string, check = SETTINGS): Promise<CallToolResult> => {
     const { limit, windowMs } = LIMITS[budget];
@@ -135,7 +137,7 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           if (ended && !ended.ok) return ended;
           return account.addTemporary("silentTime", c.uid, { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" }, end);
         };
-        return change("changes", add, `${c.name}'s watch is in school mode until ${until}, once it has heard about it from Xplora. It ends by itself.`);
+        return change("changes", add, removedLater(`${c.name}'s watch is in school mode until ${until}, once it has heard about it from Xplora. It ends by itself.`));
       }),
   );
 
@@ -192,7 +194,7 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           let day = localDay(now, tz);
           while (moment(day, at, tz) <= now || (days && read.WEEKDAYS[weekday(day)] !== days[0])) day = dayAfter(day);
           const add = () => account.addTemporary("alarm", c.uid, { ...rest, weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(day)]!]) }, moment(day, at, tz) + RING_MS);
-          return change("changes", add, `Added for ${c.name}: ${at} on ${day}, once`);
+          return change("changes", add, removedLater(`Added for ${c.name}: ${at} on ${day}, once`));
         }
         const current = read.alarms((await ask("alarms", { uid: c.uid }, true)).data).find((a) => a.id === id);
         if (!id || !current) throw missing(`${c.name}'s watch has no alarm with that id. Get the ids from xplora_watch_settings.`);
