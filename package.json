@@ -1,6 +1,6 @@
 {
   "name": "xplora-mcp-app",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Kids' Xplora watches for any AI assistant, as an MCP server on your own computer or your own Cloudflare Worker. Unofficial, not affiliated with Xplora.",
   "keywords": [
     "mcp",
