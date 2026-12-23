@@ -373,8 +373,8 @@ describe("settings", () => {
 
   it("disconnect all of an assistant's connections, however many, and those from before it had this name", async () => {
     const { me, oauth } = await opened();
-    // What it was called up to 0.3.1
-    const old = Array.from({ length: 120 }, (_, i) => ({ id: `old-${i}`, metadata: { client: "claude.ai" }, createdAt: 1, redirectUri: CLAUDE }));
+    // What it was called up to 0.3.1. More than one page of the list, which has 1,000.
+    const old = Array.from({ length: 1200 }, (_, i) => ({ id: `old-${i}`, metadata: { client: "claude.ai" }, createdAt: 1, redirectUri: CLAUDE }));
     oauth.grants.push(...old, { id: "other", metadata: { client: "app.example" }, createdAt: 1, redirectUri: "https://app.example/back" }, { id: "new", metadata: { client: "Claude" }, createdAt: 1, redirectUri: CLAUDE });
     expect(await (await me.open("/setup")).text()).toContain("<small>Claude, app.example</small>");
     await me.submit("/setup?show=assistants", { action: "disconnect", app: "Claude" });
