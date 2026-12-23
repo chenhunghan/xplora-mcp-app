@@ -43,6 +43,8 @@ export class XploraEmulator {
   /** How long a watch takes to answer when it's asked where it is */
   locateMs = 10_000;
   tokenLifeMs = 35 * DAY_MS;
+  /** How long it takes to answer */
+  answerMs = 0;
   signIns = 0;
   /** Every operation asked for, in order */
   asked: { name: string; variables: Record<string, any> }[] = [];
@@ -90,6 +92,7 @@ export class XploraEmulator {
   }
 
   fetcher = async (_url: string, init: RequestInit): Promise<Response> => {
+    if (this.answerMs) await new Promise((r) => setTimeout(r, this.answerMs));
     const r = this.handle(new Headers(init.headers), String(init.body));
     if (r === "drop") throw new TypeError("connection lost");
     return new Response(r.body, { status: r.status, headers: { "content-type": "application/json; charset=utf-8" } });

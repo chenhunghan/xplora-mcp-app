@@ -33,10 +33,14 @@ async function setUp(mine: Awaited<ReturnType<typeof computer>>, env?: Record<st
   const { origin } = new URL(await mine.opened());
   const owner = new Browser(origin);
   await owner.submit("/setup", { "new-pin": PIN, again: PIN });
-  await owner.submit("/setup", { action: "pin", pin: PIN });
-  const saved = await owner.submit("/setup", { action: "login", account: EMAIL, password: PASSWORD, timeZone: TIME_ZONE });
-  expect(saved.html).toContain("Signed in to Xplora and saved");
+  await logIn(owner);
   return { origin, owner };
+}
+
+/** The city isn't asked for: it's this computer's, which can be anywhere. */
+async function logIn(owner: Browser) {
+  expect((await owner.submit("/setup", { action: "login", account: EMAIL, password: PASSWORD })).html).toContain("You&#39;re logged in to Xplora");
+  expect((await owner.submit("/setup", { action: "time", city: "Helsinki" })).html).toContain("Helsinki, now");
 }
 
 async function ask(client: Client, name: string, args: Record<string, unknown> = {}) {
@@ -73,19 +77,20 @@ describe("on the owner's computer", { timeout: 20_000 }, () => {
     owner = new Browser(origin);
   });
 
-  it("asks for a new PIN first, then for that PIN, then for the Xplora login", async () => {
+  it("asks for a new PIN first, then for the Xplora login, and for that PIN from then on", async () => {
     expect((await owner.open("/setup")).html).toContain("Choose a PIN");
-    expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("Choose at least 6");
+    expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("Use at least 6");
     expect((await owner.submit("/setup", { "new-pin": PIN, again: PIN })).status).toBe(303);
     // From another tab, whichever PIN it is: whether it's the right one is only for the limited form to say
     for (const pin of ["999999", PIN]) expect((await owner.submit("/setup", { "new-pin": pin, again: pin })).html).toContain("You already have a PIN. Enter the first one you chose.");
-    expect((await owner.open("/setup")).html).toContain("Enter this server's PIN");
+    expect((await owner.open("/setup")).html).toContain("Log in to Xplora");
+    await logIn(owner);
+    expect((await owner.open("/setup")).html).not.toMatch(/Assistants|Updates|Cloudflare/);
+
+    owner = new Browser(origin);
+    expect((await owner.open("/setup")).html).toContain("Your PIN");
     expect((await owner.submit("/setup", { action: "pin", pin: "000000" })).html).toContain("isn&#39;t right");
-    const { html } = await owner.submit("/setup", { action: "pin", pin: PIN });
-    expect(html).toContain("No Xplora account yet");
-    expect(html).toContain(`value="${Intl.DateTimeFormat().resolvedOptions().timeZone}"`);
-    expect(html).not.toMatch(/Connected apps|Automatic updates|Cloudflare/);
-    expect((await owner.submit("/setup", { action: "login", account: EMAIL, password: PASSWORD, timeZone: TIME_ZONE })).html).toContain("Signed in to Xplora and saved");
+    expect((await owner.submit("/setup", { action: "pin", pin: PIN })).html).toContain("Helsinki, now");
   });
 
   it("keeps the login unreadable", () => {

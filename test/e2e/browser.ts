@@ -4,34 +4,39 @@ import { Client, StreamableHTTPClientTransport, UnauthorizedError, type OAuthCli
 export const PIN = "246810";
 
 export class Browser {
-  private cookie = "";
+  private cookies = new Map<string, { path: string; value: string }>();
 
   constructor(private origin: string) {}
 
   async open(url: string): Promise<{ status: number; html: string }> {
-    return this.read(await fetch(new URL(url, this.origin), { headers: this.headers(), redirect: "manual" }));
+    return this.read(await fetch(new URL(url, this.origin), { headers: this.headers(url), redirect: "manual" }));
   }
 
   /** Posts a form of one of the server's pages. */
   async submit(path: string, fields: Record<string, string>): Promise<{ status: number; html: string }> {
-    return this.read(await fetch(new URL(path, this.origin), { method: "POST", headers: { ...this.headers(), Origin: this.origin }, body: new URLSearchParams(fields), redirect: "manual" }));
+    return this.read(await fetch(new URL(path, this.origin), { method: "POST", headers: { ...this.headers(path), Origin: this.origin }, body: new URLSearchParams(fields), redirect: "manual" }));
   }
 
-  private headers(): Record<string, string> {
-    return this.cookie ? { Cookie: this.cookie } : {};
+  private headers(url: string): Record<string, string> {
+    const { pathname } = new URL(url, this.origin);
+    const sent = [...this.cookies].filter(([, c]) => pathname === c.path).map(([name, c]) => `${name}=${c.value}`);
+    return sent.length ? { Cookie: sent.join("; ") } : {};
   }
 
   private async read(res: Response) {
-    const set = res.headers.get("set-cookie");
-    if (set) this.cookie = set.split(";")[0]!;
+    for (const set of res.headers.getSetCookie()) {
+      const [, name, value, path, age] = /^([^=]+)=([^;]*);.*Path=([^;]+); Max-Age=(\d+)/.exec(set)!;
+      if (age === "0") this.cookies.delete(name!);
+      else this.cookies.set(name!, { path: path!, value: value! });
+    }
     return { status: res.status, html: await res.text() };
   }
 }
 
 const unescape = (s: string) => s.replaceAll("&amp;", "&").replaceAll("&quot;", '"').replaceAll("&#39;", "'");
 
-/** Connects an app as Claude would: finds the sign-in, registers, and has the owner enter the PIN. */
-export async function connectApp(origin: string, browser: Browser): Promise<Client> {
+/** Connects an app as Claude would: finds the sign-in, registers, and has the owner enter the PIN, and `login` where the server has none. */
+export async function connectApp(origin: string, browser: Browser, login?: { account: string; password: string }): Promise<Client> {
   let registration: Parameters<NonNullable<OAuthClientProvider["saveClientInformation"]>>[0] | undefined;
   let tokens: Parameters<OAuthClientProvider["saveTokens"]>[0] | undefined;
   let verifier = "";
@@ -65,8 +70,13 @@ export async function connectApp(origin: string, browser: Browser): Promise<Clie
   const form = await browser.open(signIn.href);
   const tx = /name="tx" value="([^"]+)"/.exec(form.html)?.[1];
   if (!tx) throw new Error(`No sign-in form: HTTP ${form.status} ${form.html}`);
-  const done = await browser.submit("/authorize", { tx: unescape(tx), pin: PIN });
-  const back = /<a href="([^"]+)">Continue/.exec(done.html)?.[1];
+  let done = await browser.submit("/authorize", { tx: unescape(tx), pin: PIN });
+  if (login) {
+    if (!done.html.includes("Log in to Xplora")) throw new Error(`Not asked to log in: HTTP ${done.status} ${done.html}`);
+    // A double click: the browser shows the second answer
+    [, done] = await Promise.all([1, 2].map(() => browser.submit("/authorize", { tx: unescape(tx), ...login }))) as [typeof done, typeof done];
+  }
+  const back = /<a class="go" href="([^"]+)">Go back/.exec(done.html)?.[1];
   if (!back) throw new Error(`Not signed in: HTTP ${done.status} ${done.html}`);
   await first.finishAuth(new URL(unescape(back)).searchParams);
 

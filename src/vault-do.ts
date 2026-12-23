@@ -54,6 +54,9 @@ export class XploraVault extends DurableObject<Env> {
   loginInfo() {
     return this.account.loginInfo();
   }
+  setTimeZone(timeZone: string) {
+    return this.account.setTimeZone(timeZone);
+  }
   forgetLogin() {
     return this.account.forgetLogin();
   }

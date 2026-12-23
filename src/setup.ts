@@ -1,177 +1,242 @@
 /**
- * `/setup`: the owner's page, behind the PIN: the Xplora login and, on
- * Cloudflare, the connected apps. After the PIN a sealed cookie (HttpOnly,
- * SameSite=Strict, 15 minutes) stands in for it.
+ * `/setup`: the owner's settings, behind the PIN: a list, and one question at
+ * a time (`?show=…`): the Xplora login, the time zone and, on Cloudflare, the
+ * connected assistants and automatic updates. After the PIN a cookie stands in
+ * for it (./pin.ts).
  */
-import { createHash } from "node:crypto";
 import updateWorkflow from "../docs/update-xplora-mcp-app.yml";
 import { prefilledUrl, TEMPLATE_PATH, WORKFLOW_PATH } from "../scripts/update-link.mjs";
-import { Sealer } from "./crypto.js";
-import { encryptionKey, vaultOf, type Env } from "./env.js";
-import { escapeHtml, page } from "./html.js";
-import { checkPin, pinConfigured, PIN_MIN_LENGTH, sameOrigin } from "./pin.js";
-import { localTime, validTimeZone } from "./time.js";
-import type { LoginInfo } from "./account.js";
-import type { Login } from "./xplora/api.js";
+import { assistantAt } from "./assistants.js";
+import { vaultOf, type Env } from "./env.js";
+import { ask, escapeHtml, field, page, pick, TICK, type PageOptions } from "./html.js";
+import { whoMadeThis } from "./landing.js";
+import { hiddenField, logIn, loginPage } from "./login.js";
+import { askPin, checkPin, endPass, givePass, hasPass, noPinPage, pinConfigured, pinHelp, sameOrigin } from "./pin.js";
+import { cities, cityOf, localTime, timeZoneOf } from "./time.js";
 
-const COOKIE = "xplora_setup";
-const SESSION_MS = 15 * 60_000;
+const PATH = "/setup";
+const PASS = "settings";
 
-function sealer(env: Env) {
-  return new Sealer(() => encryptionKey(env));
-}
+/** What was just done, above the list it's in. */
+type Note = string | undefined;
 
-async function hasSession(request: Request, env: Env): Promise<boolean> {
-  const value = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(request.headers.get("Cookie") ?? "")?.[1];
-  if (!value) return false;
-  try {
-    return (await sealer(env).open<{ until: number }>("setup-session", value)).until > Date.now();
-  } catch {
-    return false;
-  }
-}
+const question = (o: PageOptions) => page({ referrerPolicy: "same-origin", ...(o.error && { status: 400 }), ...o });
+const link = (show: string) => `${PATH}?show=${show}`;
+const quiet = (href: string, text: string) => `<a class="quiet" href="${href}">${text}</a>`;
+const above = (note: Note) => (note ? { above: `<p class="note" role="status">${escapeHtml(note)}</p>` } : {});
+const action = (name: string) => hiddenField("action", name);
 
-/** Not Secure without HTTPS, which only a server on this computer goes without: Safari would drop it. */
-const cookie = (request: Request, value: string, maxAge: number) =>
-  `${COOKIE}=${value}; HttpOnly;${request.url.startsWith("https:") ? " Secure;" : ""} SameSite=Strict; Path=/setup; Max-Age=${maxAge}`;
-
-function pinPage(error?: string): Response {
-  return page({
-    title: "Setup",
-    referrerPolicy: "same-origin",
-    status: error ? 400 : 200,
-    body: `<h1>Setup</h1><p>Enter this server's PIN to continue.</p>
-${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
-<form method="post" action="/setup"><input type="hidden" name="action" value="pin">
-<label for="pin">Your PIN</label><input id="pin" name="pin" type="password" autocomplete="current-password" required autofocus>
-<button type="submit">Continue</button></form>`,
+function pinPage(env: Env, error?: string): Response {
+  // Posts to the address it's at, so the question that was asked for comes next
+  return question({
+    title: "Enter your PIN",
+    ...(error && { error }),
+    body: `${error ? "" : "<p>Then you can change your settings.</p>"}
+<form method="post">${action("pin")}${askPin(env, error !== undefined)}<div class="end"><button class="go">Next</button>${error ? pinHelp(env) : ""}</div></form>`,
   });
 }
 
-function loginSection(info: LoginInfo | null, timeZone: string): string {
-  const current = !info
-    ? `<p>No Xplora account yet.</p>`
-    : `<div class="box"><code>${escapeHtml(info.account)}</code> · times shown in ${escapeHtml(info.timeZone)}<br>
-<span class="muted">Saved ${escapeHtml(localTime(info.savedAt, info.timeZone).slice(0, 16).replace("T", " "))}</span></div>
-${info.refused ? `<p class="error">Xplora refused this login since. Enter it again below.</p>` : ""}
-<form method="post" action="/setup"><input type="hidden" name="action" value="forget"><button type="submit" class="secondary">Remove from this server</button></form>`;
-  return `<h2>Xplora account</h2>${current}
-<details${info && !info.refused ? "" : " open"}><summary>${info ? "Enter it again" : "Add your account"}</summary>
-<p class="muted">The same login as in the Xplora app. It's kept encrypted and sent only to Xplora. The password itself isn't kept, but what is kept can sign in to Xplora just as well.</p>
-<form method="post" action="/setup"><input type="hidden" name="action" value="login">
-<label for="account">Email, or phone as +358 401234567</label><input id="account" name="account" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-<label for="password">Xplora password</label><input id="password" name="password" type="password" autocomplete="off" required>
-<label for="timeZone">Time zone</label><input id="timeZone" name="timeZone" value="${escapeHtml(timeZone)}" required>
-<button type="submit">Sign in and save</button></form></details>`;
+interface Assistant {
+  name: string;
+  /** Epoch ms */
+  since: number;
+  grants: string[];
 }
 
-async function appsSection(env: Env, timeZone: string): Promise<string> {
-  if (!env.OAUTH_PROVIDER) return "";
-  const { items } = await env.OAUTH_PROVIDER.listUserGrants("owner", { limit: 50 });
-  if (!items.length) return `<h2>Connected apps</h2><p>None yet.</p>`;
-  return `<h2>Connected apps</h2>${items
-    .map(
-      (g) => `<div class="item"><span class="grow">${escapeHtml(String((g.metadata as { client?: string } | undefined)?.client ?? "Unknown app"))}<br><span class="muted">since ${escapeHtml(localTime(g.createdAt * 1000, timeZone).slice(0, 10))}</span></span>
-<form method="post" action="/setup"><input type="hidden" name="action" value="disconnect"><input type="hidden" name="grant" value="${escapeHtml(g.id)}"><button type="submit" class="secondary small">Disconnect</button></form></div>`,
-    )
-    .join("")}`;
+/** One for each name: connecting again, or a double click, can leave several grants for the same one. Null on the owner's computer, where nothing is connected this way. */
+async function assistants(env: Env): Promise<Assistant[] | null> {
+  if (!env.OAUTH_PROVIDER) return null;
+  const found = new Map<string, Assistant>();
+  let cursor: string | undefined;
+  do {
+    const some = await env.OAUTH_PROVIDER.listUserGrants("owner", { ...(cursor && { cursor }) });
+    for (const g of some.items) {
+      // By its address first: up to 0.3.1 the name was the app's domain, or what it called itself
+      const name = assistantAt(g.redirectUri) ?? String((g.metadata as { client?: string } | undefined)?.client ?? "Unknown app");
+      const same = found.get(name) ?? { name, since: Infinity, grants: [] };
+      found.set(name, { name, since: Math.min(same.since, g.createdAt * 1000), grants: [...same.grants, g.id] });
+    }
+    ({ cursor } = some);
+  } while (cursor);
+  return [...found.values()];
+}
+
+async function list(env: Env, version: string, note?: Note): Promise<Response> {
+  const [login, connected] = await Promise.all([vaultOf(env).loginInfo(), assistants(env)]);
+  // On the owner's computer there's nothing else before the first login
+  if (!login && !connected) return loginQuestion(env, above(note));
+  return question({
+    title: "Settings",
+    ...above(note),
+    body: `<div class="fields">${pick("Xplora login", !login ? "Not logged in yet" : login.refused ? "Not accepted any more. Log in again." : login.account, link("login"))}${connected ? pick("Assistants", connected.map((a) => a.name).join(", ") || "None yet", link("assistants")) : ""}${
+      login ? pick("Time zone", `${cityOf(login.timeZone)}, now ${localTime(Date.now(), login.timeZone).slice(11, 16)}`, link("time")) : ""
+    }${env.UPDATES_OFF ? pick("Updates", "Off", link("updates")) : ""}</div>
+<div class="end"><form method="post" action="${PATH}">${action("done")}<button class="quiet">Close settings</button></form>${whoMadeThis(version)}</div>`,
+  });
+}
+
+async function loginQuestion(env: Env, o: Pick<Parameters<typeof loginPage>[1], "sent" | "refused" | "above"> = {}): Promise<Response> {
+  const isTheList = env.LOCAL && !(await vaultOf(env).loginInfo());
+  return loginPage(env, { ...o, hidden: action("login"), ...(!isTheList && { under: quiet(PATH, "Back") }) });
+}
+
+async function loggedIn(env: Env): Promise<Response> {
+  const connected = await assistants(env);
+  const body = connected && !connected.length ? `<div class="end"><a class="go" href="/">Connect an assistant</a>` : `<p>Now you can ask your assistant:</p><p class="say">Where are the kids?</p><div class="end">`;
+  return question({ title: "You're logged in to Xplora", above: TICK, body: `${body}${quiet(PATH, "Settings")}</div>` });
+}
+
+async function aboutLogin(env: Env): Promise<Response> {
+  const login = await vaultOf(env).loginInfo();
+  if (!login) return loginQuestion(env);
+  return question({
+    title: "Your Xplora login",
+    body: `<p>${escapeHtml(login.account)}${login.refused ? "<br>Xplora doesn't accept it any more." : ""}</p>
+<div class="fields">${pick("Log in again", "If your password changed", link("again"))}${pick("Remove it", undefined, link("remove"))}</div>
+<div class="end">${quiet(PATH, "Back")}</div>`,
+  });
+}
+
+function removeLogin(): Response {
+  return question({
+    title: "Remove your Xplora login?",
+    body: `<p>Your assistants can't see the watches until you log in again.</p>
+<form method="post">${action("forget")}<div class="end"><button class="go">Remove</button>${quiet(PATH, "Keep it")}</div></form>`,
+  });
+}
+
+function connectedList(connected: Assistant[], timeZone: string, note?: Note): Response {
+  if (!connected.length) {
+    return question({ title: "No assistant is connected", ...above(note), body: `<div class="end"><a class="go" href="/">Connect one</a>${quiet(PATH, "Back")}</div>` });
+  }
+  const since = (ms: number) => new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "long", year: "numeric" }).format(ms);
+  return question({
+    title: "Who can see your kids' watches?",
+    ...above(note),
+    body: `<div class="fields">${connected.map((a) => pick(a.name, `Since ${since(a.since)}`, `${link("disconnect")}&app=${encodeURIComponent(a.name)}`)).join("")}</div>
+<div class="end">${quiet(PATH, "Back")}</div>`,
+  });
+}
+
+/** `gone` was just disconnected: Cloudflare's list can still have it for a minute. */
+async function aboutAssistants(env: Env, version: string, gone?: string, note?: Note): Promise<Response> {
+  const [login, connected] = await Promise.all([vaultOf(env).loginInfo(), assistants(env)]);
+  if (!connected) return list(env, version);
+  return connectedList(connected.filter((a) => a.name !== gone), login?.timeZone ?? "UTC", note);
+}
+
+async function aboutOne(env: Env, version: string, name: string): Promise<Response> {
+  if (!(await assistants(env))?.some((a) => a.name === name)) return aboutAssistants(env, version);
+  return question({
+    title: `Disconnect ${name}?`,
+    body: `<p>It can't see or change the watches any more. You can connect it again.</p>
+<form method="post" action="${link("assistants")}">${action("disconnect")}${hiddenField("app", name)}<div class="end"><button class="go">Disconnect</button>${quiet(link("assistants"), "Keep it")}</div></form>`,
+  });
+}
+
+async function disconnect(env: Env, name: string): Promise<void> {
+  const grants = (await assistants(env))?.find((a) => a.name === name)?.grants ?? [];
+  await Promise.all(grants.map((id) => env.OAUTH_PROVIDER?.revokeGrant(id, "owner")));
+}
+
+async function aboutTime(env: Env, version: string, typed?: string): Promise<Response> {
+  const login = await vaultOf(env).loginInfo();
+  if (!login) return list(env, version);
+  return question({
+    title: "Which city's time do you use?",
+    ...(typed !== undefined && { error: "We don't know that city. Try a big one with the same time, like London." }),
+    body: `<p>Now: ${escapeHtml(cityOf(login.timeZone))}, ${localTime(Date.now(), login.timeZone).slice(11, 16)}.</p>
+<form method="post">${action("time")}<div class="fields">${field({ name: "city", label: "City", value: typed ?? "", autocomplete: "address-level2", wrong: typed !== undefined, attributes: `list="cities"` })}</div>
+<datalist id="cities">${cities()
+      .map((c) => `<option value="${escapeHtml(c)}">`)
+      .join("")}</datalist>
+<div class="end"><button class="go">Save</button>${quiet(PATH, "Back")}</div></form>`,
+  });
 }
 
 /** Cloudflare's Deploy button leaves the update job out of the copy it makes; only the owner can add it. */
-function updatesSection(env: Env): string {
-  if (!env.UPDATES_OFF) return "";
+async function aboutUpdates(env: Env, version: string): Promise<Response> {
+  if (!env.UPDATES_OFF) return list(env, version);
   const [, repo, branch] = /^([^#]*)#?(.*)$/.exec(env.UPDATES_OFF)!;
-  const link = prefilledUrl(repo, branch, updateWorkflow);
-  return `<h2>Automatic updates are off</h2>
-<p>${
-    link
-      ? `<a href="${escapeHtml(link)}" target="_blank" rel="noreferrer">Turn them on in GitHub</a>: the file is filled in, just click <strong>Commit changes</strong>.`
-      : `In your copy on GitHub, add <code>${WORKFLOW_PATH}</code> with the contents of <code>${TEMPLATE_PATH}</code>.`
-  } It takes one deploy, a few minutes, until this note goes away.</p>`;
-}
-
-interface Notice {
-  ok: boolean;
-  text: string;
-}
-
-async function home(request: Request, env: Env, notice?: Notice): Promise<Response> {
-  const info = await vaultOf(env).loginInfo();
-  // The visitor's on Cloudflare, else this computer's
-  const here = String((request as { cf?: { timezone?: unknown } }).cf?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const timeZone = info?.timeZone ?? (validTimeZone(here) ? here : "UTC");
-  return page({
-    title: "Setup",
-    referrerPolicy: "same-origin",
-    status: notice && !notice.ok ? 400 : 200,
-    body: `<h1>Setup</h1>${notice ? `<p class="${notice.ok ? "ok" : "error"}" role="status">${escapeHtml(notice.text)}</p>` : ""}
-${loginSection(info, timeZone)}
-${await appsSection(env, timeZone)}
-${updatesSection(env)}
-<form method="post" action="/setup"><input type="hidden" name="action" value="done"><button type="submit" class="secondary">Done</button></form>`,
+  const github = prefilledUrl(repo, branch, updateWorkflow);
+  const why = ask("What does it do?", "Your server looks for a new version every day and installs it. Whoever makes it could then change what your server does, so turn it on only if you trust them. Without it, nothing changes, also when Xplora does and this stops working.");
+  if (!github) {
+    return question({
+      title: "Turn on updates",
+      body: `<ol><li>Open your copy on GitHub.</li><li>Add a file named <b>${WORKFLOW_PATH}</b>.</li><li>Put in it what's in <b>${TEMPLATE_PATH}</b>.</li><li>Wait a few minutes.</li></ol><div class="end">${quiet(PATH, "Back")}${why}</div>`,
+    });
+  }
+  return question({
+    title: "Turn on updates",
+    body: `<ol><li>Open GitHub. It's all filled in.</li><li>Press <b>Commit changes…</b></li><li>Press <b>Commit changes</b> again.</li><li>Wait a few minutes.</li></ol>
+<div class="end"><a class="go" href="${escapeHtml(github)}" target="_blank" rel="noreferrer">Open GitHub</a>${quiet(PATH, "Back")}${why}</div>`,
   });
 }
 
-/** The login from the form, or what's wrong with it. */
-export function readLogin(data: FormData): Login | string {
-  const account = String(data.get("account") ?? "").trim();
-  const password = String(data.get("password") ?? "");
-  const timeZone = String(data.get("timeZone") ?? "").trim();
-  if (!password) return "Enter your Xplora password.";
-  if (!validTimeZone(timeZone)) return "That time zone isn't known. It looks like Europe/Helsinki.";
-  const passwordMd5 = createHash("md5").update(password).digest("hex");
-  if (account.includes("@")) return { email: account, passwordMd5, timeZone };
-  const phone = /^\+(\d{1,3})[\s-]+([\d\s-]{4,20})$/.exec(account);
-  if (!phone) return "Enter your email, or your phone number with a space after the country code, like +358 401234567.";
-  return { countryCode: phone[1]!, phone: phone[2]!.replace(/\D/g, ""), passwordMd5, timeZone };
-}
-
-async function saveLogin(env: Env, data: FormData): Promise<Notice> {
-  const login = readLogin(data);
-  if (typeof login === "string") return { ok: false, text: login };
-  const saved = await vaultOf(env).saveLogin(login);
-  return saved.ok ? { ok: true, text: "Signed in to Xplora and saved." } : { ok: false, text: saved.message };
-}
-
-export async function handleSetup(request: Request, env: Env): Promise<Response> {
-  if (!pinConfigured(env)) {
-    return page({ title: "Setup", status: 503, body: `<h1>Setup</h1><p class="error">This server has no PIN yet. Set OWNER_PIN (at least ${PIN_MIN_LENGTH} characters) in Cloudflare.</p>` });
+function show(url: URL, env: Env, version: string): Promise<Response> | Response {
+  switch (url.searchParams.get("show")) {
+    case "login":
+      return aboutLogin(env);
+    case "again":
+      return loginQuestion(env);
+    case "remove":
+      return removeLogin();
+    case "assistants":
+      return aboutAssistants(env, version);
+    case "disconnect":
+      return aboutOne(env, version, url.searchParams.get("app") ?? "");
+    case "time":
+      return aboutTime(env, version);
+    case "updates":
+      return aboutUpdates(env, version);
+    default:
+      return list(env, version);
   }
-  if (request.method === "GET") return (await hasSession(request, env)) ? home(request, env) : pinPage();
+}
+
+/** The cookie for whoever just entered the PIN, or just chose it (./local/app.ts). */
+export const openSettings = (request: Request, env: Env): Promise<string> => givePass(request, env, PATH, PASS);
+
+export async function handleSetup(request: Request, env: Env, version: string): Promise<Response> {
+  if (!pinConfigured(env)) return noPinPage();
+  const url = new URL(request.url);
+  if (request.method === "GET") return (await hasPass(request, env, PATH, PASS)) ? show(url, env, version) : pinPage(env);
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  if (!sameOrigin(request)) return pinPage("This form must be sent from this server's own page.");
-  let data: FormData;
-  try {
-    data = await request.formData();
-  } catch {
-    return pinPage("This form couldn't be read.");
-  }
+  const data = sameOrigin(request) ? await request.formData().catch(() => null) : null;
+  if (!data) return pinPage(env, "That didn't work. Enter your PIN and try again.");
   // From ./local/choose-pin.ts, a second click or another tab. Not whether it's the right one: only the limited form below says that.
-  if (data.has("new-pin")) return pinPage("You already have a PIN. Enter the first one you chose.");
-  const action = data.get("action");
-  if (action === "pin") {
+  if (data.has("new-pin")) return pinPage(env, "You already have a PIN. Enter the first one you chose.");
+  if (data.get("action") === "pin") {
     const pin = await checkPin(env, request, String(data.get("pin") ?? ""));
-    if (!pin.ok) return pinPage(pin.message);
-    const res = await home(request, env);
-    res.headers.append("Set-Cookie", cookie(request, await sealer(env).seal("setup-session", { until: Date.now() + SESSION_MS }), SESSION_MS / 1000));
+    if (!pin.ok) return pinPage(env, pin.message);
+    const res = await show(url, env, version);
+    res.headers.append("Set-Cookie", await openSettings(request, env));
     return res;
   }
-  if (!(await hasSession(request, env))) return pinPage("Your setup session ended (15 minutes). Enter your PIN again.");
-  switch (action) {
-    case "login":
-      return home(request, env, await saveLogin(env, data));
+  if (!(await hasPass(request, env, PATH, PASS))) return pinPage(env, "That took a while. Enter your PIN again.");
+  switch (data.get("action")) {
+    case "login": {
+      const saved = await logIn(request, env, data);
+      return saved.ok ? loggedIn(env) : loginQuestion(env, { sent: data, refused: saved });
+    }
     case "forget":
       await vaultOf(env).forgetLogin();
-      return home(request, env, { ok: true, text: "Removed. Connected apps can't see anything until you add an account again." });
-    case "disconnect":
-      await env.OAUTH_PROVIDER?.revokeGrant(String(data.get("grant") ?? ""), "owner");
-      return home(request, env, { ok: true, text: "Disconnected. It can take a minute until the app notices." });
-    case "done": {
-      const res = page({ title: "Setup", body: `<h1>Done</h1><p>You're signed out of setup.</p><p><a href="/">Back</a></p>` });
-      res.headers.append("Set-Cookie", cookie(request, "", 0));
-      return res;
+      return list(env, version, "Login removed");
+    case "disconnect": {
+      const name = String(data.get("app") ?? "");
+      await disconnect(env, name);
+      return aboutAssistants(env, version, name, "Disconnected. It can take a minute.");
     }
+    case "time": {
+      const typed = String(data.get("city") ?? "");
+      const timeZone = timeZoneOf(typed);
+      if (!timeZone) return aboutTime(env, version, typed);
+      await vaultOf(env).setTimeZone(timeZone);
+      return list(env, version, "Time zone changed");
+    }
+    case "done":
+      return page({ title: "Settings are closed", body: `<p>You can close this page.</p><div class="end">${quiet(PATH, "Open them again")}</div>`, headers: { "Set-Cookie": endPass(request, PATH) } });
     default:
-      return home(request, env, { ok: false, text: "Unknown action." });
+      return list(env, version);
   }
 }

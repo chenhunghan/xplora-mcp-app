@@ -45,8 +45,13 @@ describe("the deployed server and the one on the owner's computer", { timeout: 4
     const { origin } = new URL(await mine.opened());
     const local = new Browser(origin);
     await local.submit("/setup", { "new-pin": PIN, again: PIN });
+    // Connecting to the deployed one needs a login; without it, both start out the same
+    const app = await connectApp(worker.origin, deployed, { account: EMAIL, password: PASSWORD });
+    await deployed.submit("/setup", { action: "pin", pin: PIN });
+    await deployed.submit("/setup", { action: "forget" });
+    one.asked = [];
     sides = [
-      { origin: worker.origin, owner: deployed, app: await connectApp(worker.origin, deployed), xplora: one },
+      { origin: worker.origin, owner: deployed, app, xplora: one },
       { origin, owner: local, app: (await mine.assistant()).client, xplora: other },
     ];
   }, 60_000);
@@ -95,18 +100,30 @@ describe("the deployed server and the one on the owner's computer", { timeout: 4
     expect((await same("xplora_send_message", { child: "Aino", text: "hi" })).isError).toBe(true);
   });
 
-  it("have the same setup, but for the list of connected apps", async () => {
-    const pages = async (step: (owner: Browser) => ReturnType<Browser["open"]>) => {
-      const [deployed, local] = await both(({ owner }) => step(owner));
-      expect(local).toEqual({ ...deployed, html: deployed.html.replace(/<h2>Connected apps<\/h2>.*?(?=\n\n<form)/s, "") });
-      return local.html;
+  it("have the same settings, but for the assistants, and what to do about a forgotten PIN", async () => {
+    const pages = async (step: (owner: Browser, origin: string) => ReturnType<Browser["open"]>) => {
+      const answers = await both(({ owner, origin }) => step(owner, origin));
+      const [deployed, local] = answers.map(({ status, html }) => ({
+        status,
+        html: html
+          .replace(/<a class="pick" href="\/setup\?show=assistants">.*?<\/a>/s, "")
+          .replace(/(?<=Forgot your PIN\? ).*?(?= If you're asked)/s, "")
+          .replace("your own server", "this computer")
+          .replace(/\d\d:\d\d/g, "<now>"),
+      }));
+      expect(local).toEqual(deployed);
+      return local!.html;
     };
-    expect(await pages((o) => o.open("/setup"))).toContain("Enter this server's PIN");
-    expect(await pages((o) => o.submit("/setup", { action: "pin", pin: "000000" }))).toContain("isn&#39;t right");
-    await both(({ owner }) => owner.submit("/setup", { action: "pin", pin: PIN }));
-    const login = { action: "login", account: EMAIL, password: "wrong", timeZone: TIME_ZONE };
-    await both(({ owner }) => owner.submit("/setup", login));
-    expect(await pages((o) => o.submit("/setup", { ...login, password: PASSWORD }))).toContain("Signed in to Xplora and saved");
+    const login = { action: "login", account: EMAIL, password: PASSWORD };
+    expect(await pages((_, origin) => new Browser(origin).open("/setup"))).toContain("Your PIN");
+    expect(await pages((_, origin) => new Browser(origin).submit("/setup", { action: "pin", pin: "000000" }))).toContain("isn&#39;t right");
+    expect(await pages((o) => o.submit("/setup", login))).toContain("You&#39;re logged in to Xplora");
+    expect(await pages((o) => o.submit("/setup", { action: "time", city: "Helsinki" }))).toContain("Helsinki, now");
+    // Until then each had the time zone of where it is, and told Xplora so
+    for (const { xplora } of sides) xplora.asked = [];
+    expect(await pages((o) => o.submit("/setup", { ...login, password: "wrong" }))).toContain("accept that password");
+    expect(await pages((o) => o.submit("/setup", login))).toContain("You&#39;re logged in to Xplora");
+    for (const show of ["login", "again", "remove", "time"]) await pages((o) => o.open(`/setup?show=${show}`));
   });
 
   it("read the same", async () => {

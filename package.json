@@ -61,7 +61,7 @@
         "description": "Leave as-is: Cloudflare creates this automatically for sign-in."
       },
       "OWNER_PIN": {
-        "description": "The only thing you need to enter. Choose a PIN only you know, at least 6 characters. It opens your server's setup page and connects your AI assistants, which can then see where your kids are: longer is better."
+        "description": "The only thing you need to enter. Choose a PIN only you know, at least 6 characters. It opens your server's settings and connects your AI assistants, which can then see where your kids are: longer is better."
       }
     }
   }

@@ -44,7 +44,7 @@ Either way you need an Xplora account that is a guardian of the watches, and bot
 
 ## On your own computer
 
-1. In a terminal, run `npx -y xplora-mcp-app setup`. A page opens in your browser. Choose a PIN, enter it, and then enter your Xplora login.
+1. In a terminal, run `npx -y xplora-mcp-app setup`. A page opens in your browser. Choose a PIN, then log in to Xplora, with the same login as in the Xplora app. To change something later, run it again and enter your PIN.
 2. Add the server to your assistant. In Claude Code: `claude mcp add xplora -- npx -y xplora-mcp-app`. In Claude Desktop and most others, add this to the file with your MCP servers (Claude Desktop: *Settings → Developer → Edit Config*):
 
    ```json
@@ -73,9 +73,9 @@ You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a 
 
 1. Click **Deploy to Cloudflare** and sign in. Connect GitHub when it asks, and tick **Create private Git repository**.
 2. Enter **OWNER_PIN**: a PIN only you know, at least 6 characters; longer is better. Leave everything else as it is, and click **Deploy**.
-3. Open your server's address, `https://<name>.<you>.workers.dev`, and then **Setup**. Enter your PIN and your Xplora login.
-4. If Setup says **Automatic updates are off**, open its link and click **Commit changes** in GitHub.
-5. Add `https://<your server>/mcp` to your assistant, or paste the Muse prompt from your server's page into Muse. A page opens to connect: enter your PIN.
+3. Open your server's address, `https://<name>.<you>.workers.dev`, choose your assistant and follow the steps.
+4. Your assistant opens a page to connect. Enter your PIN, then log in to Xplora, with the same login as in the Xplora app. The next assistant needs only the PIN.
+5. On your server's page, open **Settings**. If it lists **Updates** as off, open that and follow the steps.
 
 Never type your PIN or your Xplora password into a chat. They go only on your server's own pages.
 
@@ -87,10 +87,10 @@ This means whoever controls this repository can change the code that sees where 
 
 ## Privacy
 
-- **What you connect can see your kids' locations and messages**, and so can the company that runs it. On Cloudflare, the connect page says this each time, and Setup lists connected apps and disconnects them.
+- **What you connect can see your kids' locations and messages**, and so can the company that runs it. On Cloudflare, the connect page tells you each time what the app can do, and Settings lists connected assistants and disconnects them.
 - Your Xplora login is encrypted, on your own computer or in your own Cloudflare account, and sent only to Xplora. The password itself isn't kept, but its hash is, and Xplora accepts that hash as a password.
 - On Cloudflare, that login and the server's settings are stored and used only inside the EU. The Worker itself is set to run near Finland, but Cloudflare treats that as a wish, not a promise, and requests enter its network wherever your assistant is. The list of connected apps is in Cloudflare KV, which is worldwide; it holds nothing about the kids.
-- On Cloudflare, the encryption key is by default stored in the same account. To keep it apart, set your own before Setup: make one with `openssl rand -hex 32` and add it in Cloudflare as a secret named `TOKEN_ENCRYPTION_KEY`.
+- On Cloudflare, the encryption key is by default stored in the same account. To keep it apart, set your own before you log in to Xplora: make one with `openssl rand -hex 32` and add it in Cloudflare as a secret named `TOKEN_ENCRYPTION_KEY`.
 - The map's images come from [OpenStreetMap](https://www.openstreetmap.org), through your server. OpenStreetMap sees which squares of the map are asked for, so roughly which area, but not whose they are or the exact positions. On Cloudflare it doesn't see who's looking either; from your own computer, it and Xplora see your internet address. Apps that don't show the map don't load them.
 - Nothing is logged, and positions and messages aren't stored: recent answers are only held in memory for a while, so the same question doesn't reach Xplora twice.
 - **What you connect can also send messages and change the watches' settings.** The server doesn't ask for confirmation: that's up to the app. It stops at 20 messages and 20 changes an hour.
