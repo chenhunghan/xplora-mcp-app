@@ -1,8 +1,13 @@
-# xplora-mcp-app
+# xplora-mcp-app: an MCP server for Xplora kids' watches
 
-Ask your AI assistant where the kids are and what reaches their Xplora watches. An MCP server you run yourself, for Muse, Claude, ChatGPT and any other app that takes MCP servers.
+Ask Claude, ChatGPT, Muse or another AI assistant where the kids are and what reaches their Xplora watches. It's an MCP server you run yourself, free, on your own computer or on Cloudflare, for any app that takes MCP servers.
 
 Unofficial: not affiliated with Xplora. It uses the private API behind Xplora's own apps, which can change without notice. **Don't rely on it in an emergency.** SOS alerts reach you in the Xplora app, not here.
+
+- *"Where are the kids?"*
+- *"Who called my daughter's watch today, and did she answer?"*
+- *"Tell her that dinner is at six."*
+- *"Turn on school mode until three."*
 
 ## What your assistant can do
 
@@ -98,6 +103,24 @@ This means whoever controls this repository can change the code that sees where 
 ## Limits
 
 Xplora blocks accounts that ask too often. This server asks only when you do (except once, to end a temporary school mode or remove an alarm that has rung), reuses its sign-in (about 35 days) and recent answers, and stops at 300 requests an hour and 8 sign-ins a day. If Xplora refuses your password it stops trying until you enter it again.
+
+## Questions and answers
+
+### Is there an MCP server for Xplora watches?
+
+This is one. It's unofficial, and as of December 2026 we know of none from Xplora itself.
+
+### How do I ask Claude or ChatGPT where my child is?
+
+Set this server up once, add it to your assistant, and ask *"Where are the kids?"*. Claude Desktop and Claude Code can use it [on your own computer](#on-your-own-computer). For ChatGPT, Muse, and Claude on the web or your phone, run it [on Cloudflare](#on-cloudflare).
+
+### What does it cost?
+
+The server is free and open source, and Cloudflare's free plan is enough. Whether your assistant's plan lets you add your own MCP server is up to the company behind it.
+
+### Does it tell me when something happens?
+
+No. It answers when you ask. SOS alerts reach you in the Xplora app.
 
 ## Development
 
