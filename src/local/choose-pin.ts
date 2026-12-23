@@ -10,6 +10,7 @@ export async function choosePinPage(request: Request, save: (pin: string) => voi
   if (pin.length < PIN_MIN_LENGTH) return form(`Choose at least ${PIN_MIN_LENGTH} characters.`);
   if (pin !== data?.get("again")) return form("The two PINs differ.");
   save(pin);
+  // To the page that asks for the PIN: another form may have been first
   return new Response(null, { status: 303, headers: { Location: request.url } });
 }
 

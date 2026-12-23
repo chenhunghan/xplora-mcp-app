@@ -49,6 +49,16 @@ export class Counter extends DurableObject<Env> {
   }
 }
 
+/** Two requests at once: the first waits here for the second */
+let waiting: (() => void) | undefined;
+const together = () =>
+  new Promise<void>((go) => {
+    if (!waiting) return void (waiting = go);
+    waiting();
+    waiting = undefined;
+    go();
+  });
+
 const counter = (env: Env) => env.COUNTER.get(env.COUNTER.idFromName("one"));
 
 export const app: App<Env> = {
@@ -57,7 +67,13 @@ export const app: App<Env> = {
   setupPath: "/setup",
   pages: async (request, env, choosePin) => {
     if (new URL(request.url).pathname !== "/setup") return new Response("Not found", { status: 404 });
-    if (!env.OWNER_PIN) return choosePinPage(request, choosePin);
+    if (!env.OWNER_PIN) {
+      if (request.headers.has("X-Together")) await together();
+      let kept: unknown;
+      const res = await choosePinPage(request, (pin) => (kept = choosePin(pin)));
+      res.headers.set("X-Kept", String(kept));
+      return res;
+    }
     return Response.json({ pin: (await counter(env).about()).pin, from: request.headers.get("CF-Connecting-IP"), cookies: request.headers.get("Cookie") });
   },
   server: (env, origin) => {

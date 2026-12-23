@@ -20,8 +20,11 @@ export interface App<Env> {
   classes: Record<string, ObjectClass<Env>>;
   /** What Cloudflare would pass in */
   env: (namespace: (className: string) => DurableObjectNamespace<never>, pin?: string) => Env;
-  /** Its pages. `choosePin` keeps the owner's PIN, which on Cloudflare is set when deploying. */
-  pages: (request: Request, env: Env, choosePin: (pin: string) => void) => Promise<Response>;
+  /**
+   * Its pages. `choosePin` keeps the owner's PIN, which on Cloudflare is set
+   * when deploying, unless there is one by now. It says whether this is the one.
+   */
+  pages: (request: Request, env: Env, choosePin: (pin: string) => boolean) => Promise<Response>;
   setupPath: string;
   /** For one assistant. `origin` is where the pages are. */
   server: (env: Env, origin: string) => McpServer;
@@ -48,10 +51,14 @@ async function main(): Promise<void> {
   const env = bindings();
   objects.env = env;
   let lastUsed = Date.now();
+  // Nothing is awaited here: of two forms sent at once, the first one's PIN stays
   const choosePin = (pin: string) => {
-    store.put("local", "pin", pin);
-    Object.assign(env, bindings());
-    objects.restart();
+    if (store.get("local", "pin") === undefined) {
+      store.put("local", "pin", pin);
+      Object.assign(env, bindings());
+      objects.restart();
+    }
+    return store.get("local", "pin") === pin;
   };
   const web = await serve((request) => {
     lastUsed = Date.now();

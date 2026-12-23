@@ -221,6 +221,20 @@ describe("its pages", { timeout: 20_000 }, () => {
     expect(await seen()).toMatchObject({ pin: "123456" });
   });
 
+  it("keep the first PIN when two are chosen at once, and know which one that was", async () => {
+    const a = await assistant();
+    const origin: string = await a.call("origin");
+    const kept: string[] = [];
+    const choose = async (pin: string) => {
+      const res = await fetch(`${origin}/setup`, { method: "POST", headers: { Origin: origin, "X-Together": "1" }, body: new URLSearchParams({ "new-pin": pin, again: pin }), redirect: "manual" });
+      if (res.headers.get("X-Kept") === "true") kept.push(pin);
+      return res.status;
+    };
+    expect(await Promise.all([choose("111111"), choose("222222")])).toEqual([303, 303]);
+    expect(kept).toHaveLength(1);
+    expect((await a.call("about")).pin).toBe(kept[0]);
+  });
+
   it("answer a form that's too large, instead of hanging up", async () => {
     const origin: string = await (await assistant()).call("origin");
     const res = await fetch(`${origin}/setup`, { method: "POST", headers: { Origin: origin }, body: new URLSearchParams({ "new-pin": "1".repeat(3_000_000) }) });
