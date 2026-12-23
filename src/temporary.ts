@@ -39,8 +39,8 @@ export class Temporaries {
   constructor(
     private storage: VaultStorage,
     private request: (name: OperationName, variables: Record<string, unknown>, latest?: boolean) => Promise<Answer>,
-    /** Has `due` called at this time, instead of any earlier wish */
-    private wake: (at: number) => Promise<void>,
+    /** Has `due` called at this time, or not at all, instead of any earlier wish */
+    private wake: (at: number | null) => Promise<void>,
     private now: () => number = Date.now,
   ) {}
 
@@ -58,7 +58,10 @@ export class Temporaries {
     const a = await this.request(add, { uid, ...variables });
     const id = a.ok ? (a.data as { id?: unknown } | null)?.id : undefined;
     if (id) await this.storage.put(key, { ...record, id: String(id) });
-    else if (a.ok ? a.data === false : !a.maybeDone) await this.storage.delete(key);
+    else if (a.ok ? a.data === false : !a.maybeDone) {
+      await this.storage.delete(key);
+      await this.schedule();
+    }
     return a;
   }
 
@@ -71,6 +74,7 @@ export class Temporaries {
       if (!a.ok) return a;
       removed += 1;
     }
+    await this.schedule();
     return { ok: true, data: removed, userId: "" };
   }
 
@@ -91,7 +95,7 @@ export class Temporaries {
 
   private async schedule(): Promise<void> {
     const times = [...(await this.all()).values()].map((t) => t.next);
-    if (times.length) await this.wake(Math.min(...times));
+    await this.wake(times.length ? Math.min(...times) : null);
   }
 
   /** Looks before it removes, so trying again can't hit anything else. */
