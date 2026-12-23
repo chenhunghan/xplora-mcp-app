@@ -34,7 +34,7 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 
 - This repository is public and deploys nothing. The Deploy to Cloudflare button makes each person a private copy, which Cloudflare builds from (the owner's is `xplora-mcp-app-deployment`).
 - Conventional commits (`feat:`, `fix:`, …). release-please opens a release pull request from them; merging it tags `xplora-mcp-app-vX.Y.Z` and publishes the command to npm. Copies check for the tag daily, and `npx` gets the newest package.
-- npm trusts the workflow `release-please.yml` of this repository (trusted publishing), so no token is stored. Don't rename that file.
+- npm trusts the workflow `release-please.yml` of this repository (trusted publishing), so no token is stored. Don't rename that file. Its job `npm` may publish, so it installs and builds nothing: it takes what the job `package` tested and packed.
 - The build script is called `build:local`, not `build`: Cloudflare would run that one before each deploy.
 - The button drops `.github/`, so the update workflow is also in `docs/`: change both together. `/setup` links to GitHub's editor with it filled in while `UPDATES_OFF` is set.
 - A copy's `wrangler.jsonc` holds its resource ids and is merged by the new release's `scripts/merge-wrangler.mjs`.
