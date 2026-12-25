@@ -605,6 +605,11 @@ describe("media links", () => {
     expect((await open(old, "")).status).toBe(410);
   });
 
+  it("say to try again when Xplora didn't answer", async () => {
+    const res = await handleMedia(new Request(await mediaLink(sealer, ORIGIN, "kid-1", "m1", "voice")), sealer, async () => ({ ok: false, message: "Xplora didn't give a readable answer.", maybeDone: true }));
+    expect([res.status, await res.text()]).toEqual([502, "Xplora didn't give a readable answer. Try again in a few minutes."]);
+  });
+
   it("can't be made from another sealed value", async () => {
     const other = `${ORIGIN}/media/${await sealer.seal("setup-session", { uid: "kid-1", msgId: "m1", kind: "photo", until: Date.now() + 1000 })}`;
     expect((await open(other, "")).status).toBe(404);
