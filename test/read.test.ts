@@ -74,7 +74,21 @@ describe("school mode", () => {
 
   it("ends with the last of the times that overlap", () => {
     expect(read.schoolMode([...school, time(600, 960, "1111111"), time("540", "1440", "0010000", "DISABLE")], HELSINKI, at(22, 11))).toMatchObject({ until: "16:00" });
-    expect(read.schoolMode([time("0", "1440", "1111111")], HELSINKI, at(22, 11))).toEqual({ switchedOn: true, activeNow: true, until: "00:00" });
+    expect(read.schoolMode([time("0", "1440", "0010000")], HELSINKI, at(22, 11))).toEqual({ switchedOn: true, activeNow: true, until: "00:00" });
+  });
+
+  it("ends when the watch can be used again, not when the next of its times takes over", () => {
+    const until = (times: object[], now: number) => read.schoolMode(times, HELSINKI, now);
+    // Begins before the first ends, or just then
+    for (const start of [990, 1020]) expect(until([time(960, 1020, "0010000"), time(start, 1200, "0111110")], at(22, 16, 5))).toEqual({ switchedOn: true, activeNow: true, until: "20:00" });
+    expect(until([time(960, 1020, "0010000"), time(1021, 1200, "0111110")], at(22, 16, 5))).toMatchObject({ until: "17:00" });
+    // Over midnight, from one day's hours into the next's
+    expect(until([time(1200, 1440, "0010000"), time(0, 420, "0001000"), time(420, 480, "0000100")], at(22, 21))).toMatchObject({ until: "07:00" });
+    expect(until([time(1260, 420, "0010000"), time(400, 840, "0111110")], at(23, 3))).toMatchObject({ until: "14:00" });
+  });
+
+  it("names no end when there's none within a day, or it can't be known", () => {
+    for (const times of [[time(0, 1440, "1111111")], [time(480, 840, "0111110"), time(null, 900, "0010000")]]) expect(read.schoolMode(times, HELSINKI, at(22, 11))).toEqual({ switchedOn: true, activeNow: true });
   });
 
   it("is off when nothing is switched on, and says nothing it can't know", () => {

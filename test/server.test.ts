@@ -41,7 +41,9 @@ describe("where the kids are", () => {
   it("says whether school mode is on, and leaves it out when Xplora doesn't", async () => {
     Object.assign(kid("Eero").silent[0]!, { start: 0, end: 1440, weekRepeat: "1111111", status: "ENABLE" });
     const children = async () => (await call("xplora_where")).data["children"];
-    expect(await children()).toMatchObject([{ schoolMode: { switchedOn: false, activeNow: false } }, { schoolMode: { switchedOn: true, activeNow: true, until: "00:00" } }]);
+    expect(await children()).toMatchObject([{ schoolMode: { switchedOn: false, activeNow: false } }, { schoolMode: { switchedOn: true, activeNow: true } }]);
+    // It never ends
+    expect((await children())[1].schoolMode).not.toHaveProperty("until");
     expect((await call("xplora_watch_settings", { child: "Eero" })).data).toMatchObject({ schoolMode: { activeNow: true }, silentTimes: [{ on: true }] });
     f.clock.now += 61_000;
     f.xplora.failNext = (name) => (name === "SlientTimes" ? "drop" : undefined);

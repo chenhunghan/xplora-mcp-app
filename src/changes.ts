@@ -42,7 +42,7 @@ export interface Tools {
 export function registerChanges(server: McpServer, { origin, account, ask, one, timeZone, removalNote }: Tools): void {
   const removedLater = (done: string) => (removalNote ? `${done} (${removalNote})` : done);
   /** Runs one change, never repeated. `check` says where to see whether it went through. */
-  const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string, check = SETTINGS): Promise<CallToolResult> => {
+  const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string | (() => Promise<string>), check = SETTINGS): Promise<CallToolResult> => {
     const { limit, windowMs } = LIMITS[budget];
     if (!(await account.rateLimit(budget, limit, windowMs)).ok) return fail(`${limit} ${budget} in the last hour is this server's limit. Nothing was done.`);
     const a = await run().catch((err: unknown): Answer => {
@@ -51,7 +51,7 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
       return { ok: false, message: "This server lost track of it.", maybeDone: true };
     });
     // Yes is true, a number, an id or the new entry, depending on the change
-    if (a.ok && (a.data || a.data === 0)) return ok({ done });
+    if (a.ok && (a.data || a.data === 0)) return ok({ done: typeof done === "string" ? done : await done() });
     if (a.ok && a.data === false) return fail("Xplora didn't accept it. Nothing was done.");
     if (a.ok) return fail(`Xplora didn't confirm it. It may have gone through: don't do it again. ${check}`);
     if (a.maybeDone) return fail(`${a.message} It may have gone through: don't do it again. ${check}`);
@@ -123,9 +123,18 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
       guarded(async () => {
         const [c, tz] = await Promise.all([one(child), timeZone()]);
         const running = (await account.temporary(c.uid, "silentTime")).length;
+        /** By all of its silent times, and what was just added; undefined when Xplora doesn't say */
+        const schoolMode = async (...added: object[]) => {
+          const a = await account.request("silentTimes", { uid: c.uid }, true).catch(() => undefined);
+          return a?.ok && Array.isArray(a.data) ? read.schoolMode([...a.data, ...added], tz, Date.now()) : undefined;
+        };
         if (action === "stop") {
           if (!running) throw missing(`This server didn't put ${c.name}'s watch in school mode. If it's in its weekly hours, switch those off with xplora_silent_time.`);
-          return change("changes", () => account.endTemporary(c.uid, "silentTime"), `Ended school mode on ${c.name}'s watch`);
+          return change("changes", () => account.endTemporary(c.uid, "silentTime"), async () => {
+            const { activeNow, until: later } = (await schoolMode()) ?? {};
+            if (activeNow) return `Ended what was started for now, but ${c.name}'s watch is still in school mode${later ? ` until ${later}` : ""} by its other silent times. xplora_silent_time switches those off.`;
+            return activeNow === false ? `Ended school mode on ${c.name}'s watch` : `Ended what was started for now on ${c.name}'s watch. Whether another silent time is on couldn't be checked.`;
+          });
         }
         if (!until) throw missing("Starting it needs until.");
         const now = Date.now();
@@ -135,13 +144,18 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
         if (end - now > LONGEST_MS) throw missing(`${until} is more than 12 hours away. For regular hours use xplora_silent_time.`);
         if (end - now < 2 * 60_000) throw missing(`${until} is less than two minutes away.`);
         const start = read.minutes(localTime(now, tz).slice(11, 16));
+        const silent = { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" };
         const add = async (): Promise<Answer> => {
           // A new end replaces the old one
           const ended = running ? await account.endTemporary(c.uid, "silentTime") : undefined;
           if (ended && !ended.ok) return ended;
-          return account.addTemporary("silentTime", c.uid, { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" }, end);
+          return account.addTemporary("silentTime", c.uid, silent, end);
         };
-        return change("changes", add, removedLater(`${c.name}'s watch is in school mode until ${until}, once it has heard about it from Xplora. It ends by itself.`));
+        return change("changes", add, async () => {
+          const { until: later } = (await schoolMode({ ...silent, status: "ENABLE" })) ?? {};
+          const itself = later === until ? "It ends by itself." : `What was started now ends by itself at ${until}, but ${later ? "other silent times go on" : "other silent times may go on"} after that.`;
+          return removedLater(`${c.name}'s watch is in school mode until ${later ?? `at least ${until}`}, once it has heard about it from Xplora. ${itself}`);
+        });
       }),
   );
 

@@ -286,7 +286,8 @@ export function silentTimes(raw: unknown) {
 /**
  * School mode as the Xplora app calls it: worked out from the silent times,
  * because Xplora doesn't say whether a watch is in it. `activeNow` is left out
- * when a switched-on time can't be read.
+ * when a switched-on time can't be read. `until` is when none of them holds the
+ * watch any more, and is left out when that can't be told or isn't within a day.
  */
 export function schoolMode(raw: unknown, timeZone: string, now: number) {
   if (!Array.isArray(raw)) return undefined;
@@ -294,19 +295,28 @@ export function schoolMode(raw: unknown, timeZone: string, now: number) {
   const today = weekday(local.slice(0, 10));
   const at = minutes(local.slice(11, 16));
   const on = list(raw).filter((s) => s["status"] === "ENABLE");
-  let until = 0;
-  let unclear = false;
-  for (const s of on) {
-    const [start, end, repeat] = [num(s["start"]), num(s["end"]), String(s["weekRepeat"])];
-    if (start === undefined || end === undefined || start === end || !/^(?=.*1)[01]{7}$/.test(repeat)) {
-      unclear = true;
-      continue;
+  const times = on.map((s) => ({ start: num(s["start"]), end: num(s["end"]), repeat: String(s["weekRepeat"]) }));
+  const known = times.flatMap(({ start, end, repeat }) => (start === undefined || end === undefined || start === end || !/^(?=.*1)[01]{7}$/.test(repeat) ? [] : [{ start, end, repeat }]));
+  const unclear = known.length < times.length;
+  /** The latest end of those that hold this minute, both counted from the start of today; 0 when none does */
+  const heldUntil = (minute: number): number => {
+    const [day, time] = [Math.floor(minute / 1440), minute % 1440];
+    let end = 0;
+    for (const t of known) {
+      const overnight = t.end < t.start;
+      if (t.repeat[(today + day) % 7] === "1" && time >= t.start && (overnight || time < t.end)) end = Math.max(end, day * 1440 + t.end + (overnight ? 1440 : 0));
+      if (overnight && t.repeat[(today + day + 6) % 7] === "1" && time < t.end) end = Math.max(end, day * 1440 + t.end);
     }
-    const overnight = end < start;
-    if (repeat[today] === "1" && at >= start && (overnight || at < end)) until = Math.max(until, overnight ? end + 1440 : end);
-    if (overnight && repeat[(today + 6) % 7] === "1" && at < end) until = Math.max(until, end);
+    return end;
+  };
+  const tomorrow = at + 1440;
+  let until = heldUntil(at);
+  while (until && until < tomorrow) {
+    const next = heldUntil(until);
+    if (!next) break;
+    until = next;
   }
-  return compact({ switchedOn: on.length > 0, activeNow: until ? true : unclear ? undefined : false, until: until ? clock(until > 1440 ? until - 1440 : until) : undefined });
+  return compact({ switchedOn: on.length > 0, activeNow: until ? true : unclear ? undefined : false, until: until && !unclear && until < tomorrow ? clock(until % 1440) : undefined });
 }
 
 export function alarms(raw: unknown) {

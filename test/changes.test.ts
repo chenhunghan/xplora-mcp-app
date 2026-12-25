@@ -56,6 +56,31 @@ describe("school mode for now", () => {
     expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).text).toContain("didn't put");
   });
 
+  it("says when weekly hours keep the watch in it for longer, whether it's started or stopped", async () => {
+    Object.assign(kid("Aino").silent[0]!, { start: 990, end: 1200, status: "ENABLE" });
+    expect((await start("17:00")).data["done"]).toMatch(/until 20:00.*ends by itself at 17:00, but/);
+    at(START + HOUR / 2);
+    const { done } = (await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data;
+    expect(done).toMatch(/still in school mode until 20:00.*xplora_silent_time/);
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect((await call("xplora_where", { child: "Aino" })).data["children"][0].schoolMode).toMatchObject({ activeNow: true, until: "20:00" });
+  });
+
+  it("doesn't promise an end it couldn't check, and still counts as done", async () => {
+    for (const lost of [() => Promise.reject(new Error("restarted")), async () => ({ ok: false as const, message: "Xplora didn't answer." })]) {
+      const real = f.account.request.bind(f.account);
+      let added = false;
+      f.account.request = async (...a) => {
+        if (added && a[0] === "silentTimes") return lost();
+        added ||= a[0] === "addSilentTime";
+        return real(...a);
+      };
+      expect(await start("17:00")).toMatchObject({ error: false, text: expect.stringContaining("until at least 17:00") });
+      f.account.request = real;
+      expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data["done"]).toBe("Ended school mode on Aino's watch");
+    }
+  });
+
   it("doesn't start a second one when the first can't be ended", async () => {
     await start("17:00");
     f.xplora.down = (name) => name === "RemoveSilentTime";
