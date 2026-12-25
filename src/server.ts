@@ -200,7 +200,9 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
           ask("history", { uid: c.uid, date: day === today ? null : Math.floor(noon(day, tz) / 1000), tz, limit: 500 }),
           zonesOf(c.uid),
         ]);
-        return ok({ child: c.name, date: day, stays: read.stays(history.data, zones, tz, day) }, await forMap());
+        const stays = read.stays(history.data, zones, tz, day);
+        const gone = !stays.length && day <= dayAfter(today, -3) && { note: "Xplora keeps about the last 3 days, so it may not have this day any more. Where the child was then isn't known." };
+        return ok({ child: c.name, date: day, stays, ...gone }, await forMap());
       }),
   );
 

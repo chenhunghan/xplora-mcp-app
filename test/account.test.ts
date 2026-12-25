@@ -91,6 +91,23 @@ describe("signing in to Xplora", () => {
     expect(await account.saveLogin(login())).toEqual({ ok: true });
   });
 
+  it("isn't given up when an answer says nothing about it, but is when it gives no sign-in", async () => {
+    const { account, xplora, clock } = await signedIn();
+    const answers = async (body: string) => {
+      clock.now += 36 * DAY;
+      xplora.failNext = (name) => (name === "signInWithEmailOrPhone" ? { status: 200, body } : undefined);
+      return account.request("devices");
+    };
+    for (const body of ["{}", '{"data":null}', '{"data":{}}']) {
+      expect(await answers(body)).toMatchObject({ ok: false, message: expect.stringContaining("Try again in a few minutes") });
+      expect(await account.loginInfo()).toMatchObject({ refused: false });
+      expect(await account.request("devices")).toMatchObject({ ok: true });
+    }
+    // Could be Xplora's no, and trying it again and again is what gets an account blocked
+    expect(await answers('{"data":{"signInWithEmailOrPhone":null}}')).toMatchObject({ ok: false, needsSetup: true });
+    expect(await account.loginInfo()).toMatchObject({ refused: true });
+  });
+
   it("isn't needed for another time zone, which stays when logging in again, also when that had started before", async () => {
     const { account, xplora, restart, storage, clock } = await signedIn();
     await account.setTimeZone("Asia/Tokyo");

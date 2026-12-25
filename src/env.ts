@@ -48,17 +48,10 @@ export const vaultOf = (env: Env) => durable(env, "owner");
 /** The same object as the tools use it; its RPC types can't express answers of unknown shape */
 export const accountOf = (env: Env) => vaultOf(env) as unknown as Account;
 
-let generatedKey: Promise<string> | undefined;
+// The key itself, never a promise of it: Cloudflare doesn't settle one whose request has ended, and every later request would wait on it
+let generatedKey: string | undefined;
 
 /** TOKEN_ENCRYPTION_KEY when it's set, else one generated on first use and kept in its own Durable Object. */
-export function encryptionKey(env: Env): Promise<string> {
-  const secret = env.TOKEN_ENCRYPTION_KEY?.trim();
-  if (secret) return Promise.resolve(secret);
-  generatedKey ??= durable(env, "keyring")
-    .generatedKey()
-    .catch((err: unknown) => {
-      generatedKey = undefined;
-      throw err;
-    });
-  return generatedKey;
+export async function encryptionKey(env: Env): Promise<string> {
+  return env.TOKEN_ENCRYPTION_KEY?.trim() || (generatedKey ??= await durable(env, "keyring").generatedKey());
 }
