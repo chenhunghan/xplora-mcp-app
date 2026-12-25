@@ -170,6 +170,32 @@ describe("signing in to Xplora", () => {
     expect(xplora.signIns).toBe(4);
   });
 
+  it("answers what's asked after the login was removed or changed with what's saved then, not with a sign-in from before", async () => {
+    for (const removed of [true, false]) {
+      const { account, xplora, clock } = await signedIn();
+      clock.now += DAY;
+      xplora.endSessions();
+      if (!removed) xplora.password = "changed";
+      const { letGo, asked } = slowSignIns(xplora);
+      const before = account.request("devices");
+      await asked(1);
+      if (removed) await account.forgetLogin();
+      else {
+        const form = account.saveLogin(login("changed"));
+        await asked(2);
+        letGo[1]!();
+        expect(await form).toEqual({ ok: true });
+      }
+      const after = account.request("notifications");
+      await new Promise((r) => setTimeout(r, 5));
+      letGo[0]!();
+      // Asked before, so it may still be answered
+      expect(await before).toMatchObject({ ok: removed });
+      for (const answer of [await after, await account.request("notifications")]) expect(answer).toMatchObject(removed ? { ok: false, needsSetup: true } : { ok: true });
+      expect(await account.loginInfo()).toEqual(removed ? null : expect.objectContaining({ refused: false }));
+    }
+  });
+
   it("stores nothing readable", async () => {
     const { storage } = await signedIn();
     const stored = JSON.stringify([...storage.data]);

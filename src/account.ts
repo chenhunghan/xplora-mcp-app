@@ -217,10 +217,11 @@ export class XploraAccount {
   }
 
   private signIn(): Promise<Session> {
-    this.signingIn ??= this.freshSession().finally(() => {
-      this.signingIn = null;
+    if (this.signingIn) return this.signingIn;
+    const mine: Promise<Session> = this.freshSession().finally(() => {
+      if (this.signingIn === mine) this.signingIn = null;
     });
-    return this.signingIn;
+    return (this.signingIn = mine);
   }
 
   private async freshSession(): Promise<Session> {
@@ -267,6 +268,8 @@ export class XploraAccount {
   private forgetInMemory(): void {
     this.epoch += 1;
     this.session = null;
+    // Whoever waits for it asked before; the next one starts from what's saved now
+    this.signingIn = null;
     this.answers.clear();
   }
 }
