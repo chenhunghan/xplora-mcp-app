@@ -83,13 +83,14 @@ export async function logIn(request: Request, env: Env, data: FormData): Promise
 /** What this server should still take off a watch but can't: all of it without a login, else what's on a watch that the login doesn't have. */
 export async function comesBack(env: Env, loggedIn = false): Promise<string> {
   const account = accountOf(env);
-  let left = await account.temporary();
-  if (!left.length) return "";
-  const kids = loggedIn ? await account.request("devices") : undefined;
-  if (kids?.ok) left = left.filter((t) => !children(kids.data).some((c) => c.uid === t.uid));
-  if (!left.length) return "";
-  const [school, alarm] = (["silentTime", "alarm"] as const).map((kind) => left.some((t) => t.kind === kind));
-  if (kids && !kids.ok) return `<p class="warn">If ${school && alarm ? "school mode or an alarm" : school ? "school mode" : "an alarm"} comes back next week, remove it in the Xplora app.</p>`;
+  // The login is saved or removed by now, so a Durable Object that restarts mustn't stop the page
+  const unknown = () => undefined;
+  let left = await account.temporary().catch(unknown);
+  const kids = loggedIn && left?.length ? await account.request("devices").catch(unknown) : undefined;
+  if (kids?.ok) left = left?.filter((t) => !children(kids.data).some((c) => c.uid === t.uid));
+  if (left && !left.length) return "";
+  const [school, alarm] = (["silentTime", "alarm"] as const).map((kind) => !left || left.some((t) => t.kind === kind));
+  if (!left || (loggedIn && !kids?.ok)) return `<p class="warn">If ${school && alarm ? "school mode or an alarm" : school ? "school mode" : "an alarm"} comes back next week, remove it in the Xplora app.</p>`;
   const what = school && alarm ? "School mode and an alarm" : school ? "School mode" : "An alarm";
   return `<p class="warn">${loggedIn ? "This login doesn't have all your watches. " : ""}${what} will come back every week. Remove ${school && alarm ? "them" : "it"} in the Xplora app.</p>`;
 }

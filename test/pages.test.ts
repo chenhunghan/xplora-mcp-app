@@ -363,6 +363,24 @@ describe("settings", () => {
     }
   });
 
+  it("still finish a login that's saved when the server restarts before it knows what stays on a watch", async () => {
+    for (const gone of ["request", "list"] as const) {
+      const { browser, account, temporaries } = site();
+      await account.saveLogin(login());
+      await temporaries.add("silentTime", "kid-1", { start: 960, end: 1020, weekRepeat: "0010000", description: "" }, Date.now() + 60 * MIN);
+      await account.forgetLogin();
+      const me = browser();
+      const tx = hidden(await (await me.open(connectAt(CLAUDE))).text(), "tx");
+      await me.submit("/authorize", { tx, pin: PIN });
+      const restarted = () => Promise.reject(new Error("restarted"));
+      if (gone === "request") account.request = restarted;
+      else temporaries.list = restarted;
+      const done = await seePage(await me.submit("/authorize", { tx, account: EMAIL, password: PASSWORD }), "Connect", `3 Done, restarted meanwhile (${gone})`);
+      expect(done).toContain(`If school mode ${gone === "request" ? "" : "or an alarm "}comes back next week, remove it in the Xplora app.`);
+      expect(done).toContain("Go back to Claude");
+    }
+  });
+
   it("change the time zone by city, and keep it when logging in again elsewhere", async () => {
     const { me, account, browser } = await opened();
     await me.submit("/setup", { action: "login", ...LOGIN });
