@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Client } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
 import { localTime } from "../src/time.js";
@@ -318,7 +319,7 @@ it("sends the user to setup when there's no login", async () => {
 
 it("tells assistants to be proactive, and forbids no routine", async () => {
   const { tools } = await client.listTools();
-  const guide = readFileSync(new URL("../docs/muse.md", import.meta.url).pathname, "utf8").replace(/\s+/g, " ");
+  const guide = readFileSync(fileURLToPath(new URL("../docs/muse.md", import.meta.url).href), "utf8").replace(/\s+/g, " ");
   for (const text of [client.getInstructions()!, guide]) expect(text).toMatch(/be proactive.*own initiative.*30 minutes/is);
   for (const text of [client.getInstructions()!, guide, ...tools.map((x) => x.description!)]) expect(text).not.toMatch(/not for routines|only when the user|just asked|in a loop/i);
   // Whether an app asks before it changes something is up to the app
