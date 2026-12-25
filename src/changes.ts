@@ -39,6 +39,11 @@ export interface Tools {
   removalNote: string | undefined;
 }
 
+/** Yes is true, a number, an id or the new entry, depending on the change */
+const took = (a: Answer) => a.ok && Boolean(a.data || a.data === 0);
+/** Xplora or this server's limit said no. Anything else that isn't a yes may have been done */
+const refused = (a: Answer) => (a.ok ? a.data === false : !a.maybeDone);
+
 export function registerChanges(server: McpServer, { origin, account, ask, one, timeZone, removalNote }: Tools): void {
   const removedLater = (done: string) => (removalNote ? `${done} (${removalNote})` : done);
   /** Runs one change, never repeated. `check` says where to see whether it went through. */
@@ -50,13 +55,13 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
       // The Durable Object went away, for example for an update: it may have sent it by then
       return { ok: false, message: "This server lost track of it.", maybeDone: true };
     });
-    // Yes is true, a number, an id or the new entry, depending on the change
-    if (a.ok && (a.data || a.data === 0)) return ok({ done: typeof done === "string" ? done : await done() });
+    if (took(a)) return ok({ done: typeof done === "string" ? done : await done() });
     if (a.ok && a.data === false) return fail("Xplora didn't accept it. Nothing was done.");
     if (a.ok) return fail(`Xplora didn't confirm it. It may have gone through: don't do it again. ${check}`);
     if (a.maybeDone) return fail(`${a.message} It may have gone through: don't do it again. ${check}`);
-    return fail(`${a.message} Nothing was done.${a.needsSetup ? ` The user fixes that at ${origin}/setup.` : ""}`);
+    return fail(`${a.message} Nothing was done.${fixAt(a)}`);
   };
+  const fixAt = (a: Answer) => (!a.ok && a.needsSetup ? ` The user fixes that at ${origin}/setup.` : "");
   const request = (name: OperationName, variables: Record<string, unknown>) => () => account.request(name, variables);
   const status = (action: "on" | "off") => (action === "on" ? "ENABLE" : "DISABLE");
   const missing = (what: string) => new ToolError(`${what} Nothing was done.`);
@@ -101,8 +106,9 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
         const all = async (): Promise<Answer> => {
           for (const [i, msgId] of now.entries()) {
             const a = await account.request("markRead", { uid: c.uid, msgId, id: "" });
-            if (!a.ok && i) return { ...a, message: `${i} of ${now.length} were marked, then: ${a.message}`, maybeDone: true };
-            if (!a.ok) return a;
+            if (a.ok) continue;
+            if (i && !a.maybeDone) throw new ToolError(`${i} of ${now.length} were marked, the rest weren't: ${a.message}${fixAt(a)}`);
+            return i ? { ...a, message: `${i} of ${now.length} were marked, then: ${a.message}` } : a;
           }
           return { ok: true, data: true, userId: "" };
         };
@@ -242,11 +248,13 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           const added = await account.request("addAlarm", { uid: c.uid, name: name ?? current.name ?? "Alarm", occurMin: read.minutes(clock), start: read.minutes(clock), weekRepeat: read.weekRepeat(on), timeZone: tz });
           const newId = added.ok && (added.data as { id?: unknown } | null)?.id;
           if (!newId) return added;
-          const partly = (a: Answer & { ok: false }, how: string): Answer => ({ ...a, message: `This watch's alarms can't be edited, so a new one was added, but ${how}: ${a.message}`, maybeDone: true });
+          // Without why: "try again" would be said of the change, and that would add a third one
+          const both = (how: string, then: string) => new ToolError(`This watch's alarms can't be edited, so a new one was added, but ${how}. The change is made: don't do it again. ${SETTINGS} Then ${then}.`);
           const quiet = current.on ? added : await account.request("changeAlarm", { alarmId: String(newId), status: status("off") });
-          if (!quiet.ok) return partly(quiet, "it's on, and the old one is still there");
+          if (!took(quiet)) throw both(`it ${refused(quiet) ? "is" : "may be"} on, and the old one is still there, off`, "switch the new one off if it's on, and remove the old one");
           const removed = await account.request("removeAlarm", { alarmId: id });
-          return removed.ok ? removed : partly(removed, "the old one may still be there");
+          if (!took(removed)) throw both(`the old one ${refused(removed) ? "is still" : "may still be"} there`, "remove the old one if it's there");
+          return removed;
         };
         return change("changes", edit, `Changed ${what}`);
       }),

@@ -261,6 +261,20 @@ describe("alarms", () => {
     expect(kid("Aino").alarms).toHaveLength(3);
   });
 
+  it.each([
+    ["alarm-1", "RemoveAlarm", { status: 429, body: "" }, /the old one is still there\..*don't do it again.*xplora_watch_settings.*remove the old one/],
+    ["alarm-1", "RemoveAlarm", { status: 200, body: '{"data":{"removeAlarm":false}}' }, /the old one is still there\..*don't do it again/],
+    ["alarm-1", "RemoveAlarm", { status: 502, body: "" }, /the old one may still be there\..*don't do it again/],
+    ["alarm-2", "ModifyAlarm", { status: 429, body: "" }, /it is on, and the old one is still there, off\..*don't do it again.*switch the new one off/],
+    ["alarm-2", "ModifyAlarm", { status: 502, body: "" }, /it may be on, and the old one is still there, off\..*don't do it again/],
+  ])("say what's on the watch, and nothing about trying again, when one was only half replaced (%s, %s, %#)", async (id, name, answer, said) => {
+    f.xplora.failNext = (n) => (n === name && kid("Aino").alarms.length === 3 ? answer : undefined);
+    const { error, text } = await alarm({ action: "change", id, at: "07:20" });
+    expect([error, text]).toEqual([true, expect.stringMatching(said)]);
+    expect(text).not.toMatch(/again in|before trying again|Nothing was done/);
+    expect(kid("Aino").alarms).toHaveLength(3);
+  });
+
   it("aren't changed when they, or a school mode, are removed by themselves at a set time", async () => {
     await alarm({ action: "add", at: "17:00", once: true });
     expect((await alarm({ action: "change", id: last().id, at: "19:00" })).text).toContain("rings once");
@@ -335,6 +349,12 @@ describe("messages", () => {
 
   it("says how far it got when marking stops halfway", async () => {
     f.xplora.down = (name) => name === "setReadChatMsg" && f.xplora.count("setReadChatMsg") > 1;
-    expect(await call("xplora_mark_read", { child: "Eero" })).toMatchObject({ error: true, text: expect.stringContaining("1 of 2 were marked") });
+    expect(await call("xplora_mark_read", { child: "Eero" })).toMatchObject({ error: true, text: expect.stringMatching(/^1 of 2 were marked, then: .*don't do it again\. Look in xplora_messages\.$/) });
+  });
+
+  it("says that the rest weren't marked when that's sure, and when to go on", async () => {
+    f.xplora.failNext = (name) => (name === "setReadChatMsg" && f.xplora.count("setReadChatMsg") > 1 ? { status: 429, body: "" } : undefined);
+    const { error, text } = await call("xplora_mark_read", { child: "Eero" });
+    expect([error, text]).toEqual([true, expect.stringMatching(/^1 of 2 were marked, the rest weren't: .*before trying again\.$/)]);
   });
 });
