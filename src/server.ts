@@ -81,7 +81,8 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
   };
   const one = async (name?: string, latest = false): Promise<read.Child> => {
     const found = await chosen(name, latest);
-    if (found.length > 1) throw new ToolError(`Which child? ${found.map((c) => c.name).join(", ")}.`);
+    const names = found.map((c) => c.name);
+    if (found.length > 1) throw new ToolError(`Which child? ${names.join(", ")}.${new Set(names).size < names.length ? " Give one of them another name in the Xplora app to tell them apart." : ""}`);
     return found[0]!;
   };
   /** Zones only add a name to a position, so a failure leaves them out */

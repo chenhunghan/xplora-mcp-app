@@ -68,6 +68,11 @@ describe("where the kids are", () => {
     expect((await call("xplora_messages")).text).toContain("Which child? Aino, Eero");
   });
 
+  it("says what to do when two watches have one name", async () => {
+    kid("Eero").name = "Aino";
+    expect((await call("xplora_messages", { child: "Aino" })).text).toBe("Which child? Aino, Aino. Give one of them another name in the Xplora app to tell them apart.");
+  });
+
   it("asks each watch once for a fresh position, and says which didn't answer", async () => {
     kid("Eero").reachable = false;
     const { data } = await call("xplora_locate_now");
