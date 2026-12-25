@@ -126,6 +126,30 @@ describe("school mode for now", () => {
     expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1020]);
   });
 
+  it("isn't said to be on when its end passed while Xplora took its time", async () => {
+    // Behind another child's
+    let { letGo, asked } = slowToStart();
+    const waits = [call("xplora_school_mode_now", { child: "Eero", action: "start", until: "17:00" })];
+    await asked();
+    waits.push(start("16:03"), call("xplora_alarm", { child: "Aino", action: "add", at: "16:04", once: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    f.xplora.hold = () => undefined;
+    at(START + 5 * 60_000);
+    letGo[0]!();
+    const [, late, alarm] = await Promise.all(waits);
+    expect([late!.error, late!.text]).toEqual([true, expect.stringMatching(/over by now.*Nothing was done\.$/)]);
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect(alarm!.data["done"]).toMatch(/passed by then/);
+
+    // Its own request
+    ({ letGo, asked } = slowToStart());
+    const own = start("16:10");
+    await asked();
+    at(START + 11 * 60_000);
+    letGo[0]!();
+    expect((await own).data["done"]).toMatch(/until 16:10, which is over by now/);
+  });
+
   it("never says it's ended while a start that Xplora didn't confirm can still come", async () => {
     f.xplora.failNext = (name) => (name === "AddSilentTime" ? { status: 502, body: "<html>" } : undefined);
     expect((await start("18:00")).text).toContain("may have gone through");
@@ -157,11 +181,14 @@ describe("school mode for now", () => {
     [true, "SlientTimes", LOST, /couldn't be ended, so no new one was started\. Nothing was done\.$/],
     [false, "AddSilentTime", REFUSED, /Nothing was done\.$/],
     [false, "AddSilentTime", LOST, /may have gone through: don't do it again/],
+    // An error of the server's own, though it has a code
+    [false, "AddSilentTime", { ...REFUSED, status: 500 }, /may have gone through: don't do it again/],
   ])("says how things stand when a new end isn't taken (one is on: %s, %s fails, %#)", async (on, name, answer, said) => {
     if (on) await start("17:00");
     f.xplora.failNext = (n) => (n === name ? answer : undefined);
     const { error, text } = await start("18:00");
     expect([error, text]).toEqual([true, expect.stringMatching(said)]);
+    expect(text).not.toMatch(/again in a few minutes.*don't do it again/);
     // Never on for longer than was asked, and never in two ways
     expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual(on && name !== "AddSilentTime" ? [1020] : []);
   });

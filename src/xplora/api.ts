@@ -144,7 +144,10 @@ export class XploraApi {
     const data = body.data ?? {};
     if (codes.length && !Object.values(data).some((v) => v != null)) {
       const code = codes[0] ?? "";
-      throw new XploraError("refused", EXPLAINED[code] ?? `Xplora refused the request${code && ` (${code})`}.`, false, code);
+      // Its own failure can come after it did something, unlike a refusal
+      const failed = res.status >= 500;
+      const why = `Xplora ${failed ? "failed at" : "refused"} the request${code && ` (${code})`}.`;
+      throw new XploraError("refused", failed ? why : (EXPLAINED[code] ?? why), failed, code);
     }
     if (!res.ok) throw new XploraError("unreachable", `Xplora answered with an error (HTTP ${res.status}).`, true);
     return data;

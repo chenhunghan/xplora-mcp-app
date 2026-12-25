@@ -162,7 +162,8 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           throw new ToolError(`${why} The school mode that was on has ended${maybe ? `. The new one may have started: don't do it again. ${SETTINGS}` : ", and no new one was started."}`);
         };
         return change("changes", add, async () => {
-          const { until: later } = (await schoolMode({ ...silent, status: "ENABLE" })) ?? {};
+          const { activeNow, until: later } = (await schoolMode({ ...silent, status: "ENABLE" })) ?? {};
+          if (Date.now() >= end && !activeNow) return `${c.name}'s watch was put in school mode until ${until}, which is over by now. This server takes it off.`;
           const itself = later === until ? "It ends by itself." : `What was started now ends by itself at ${until}, but ${later ? "other silent times go on" : "other silent times may go on"} after that.`;
           return removedLater(`${c.name}'s watch is in school mode until ${later ?? `at least ${until}`}, once it has heard about it from Xplora. ${itself}${mayCome > end ? ` An earlier start that Xplora never confirmed could still keep it silent until ${clock(mayCome)}.` : ""}`);
         });
@@ -221,8 +222,9 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           const now = Date.now();
           let day = localDay(now, tz);
           while (moment(day, at, tz) <= now || (days && read.WEEKDAYS[weekday(day)] !== days[0])) day = dayAfter(day);
-          const add = () => account.addTemporary("alarm", c.uid, { ...rest, weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(day)]!]) }, moment(day, at, tz) + RING_MS);
-          return change("changes", add, removedLater(`Added for ${c.name}: ${at} on ${day}, once`));
+          const rings = moment(day, at, tz);
+          const add = () => account.addTemporary("alarm", c.uid, { ...rest, weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(day)]!]) }, rings + RING_MS);
+          return change("changes", add, async () => (Date.now() < rings ? removedLater(`Added for ${c.name}: ${at} on ${day}, once`) : `Added for ${c.name}: ${at} on ${day}, once. But Xplora took so long that this had passed by then, so it may not have rung. It's removed by itself.`));
         }
         const current = read.alarms((await ask("alarms", { uid: c.uid }, true)).data).find((a) => a.id === id);
         if (!id || !current) throw missing(`${c.name}'s watch has no alarm with that id. Get the ids from xplora_watch_settings.`);

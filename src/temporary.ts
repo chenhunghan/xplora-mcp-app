@@ -89,6 +89,8 @@ export class Temporaries {
   }
 
   private async addNow(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Answer> {
+    // It can have waited for others, each as long as Xplora took
+    if (until <= this.now()) return { ok: false, message: "That time is over by now, because Xplora took so long." };
     const { add, start } = KINDS[kind];
     const key = `${PREFIX}${crypto.randomUUID()}`;
     const record: Temporary = { kind, uid, start: Number(variables[start]), weekRepeat: String(variables["weekRepeat"]), until, next: until + MIN, tries: 0 };
