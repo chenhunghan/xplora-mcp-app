@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Client } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
-import { localTime } from "../src/time.js";
+import { dayAfter, localDay, localTime } from "../src/time.js";
 import { ringing } from "./emulator/family.js";
 import { connect } from "./support/client.js";
 import { family, login } from "./support/family.js";
@@ -123,6 +123,14 @@ describe("where the kids are", () => {
     expect((await call("xplora_location_history", { child: "Eero", date: "2026-12-01" })).data["stays"]).toEqual([]);
     expect(f.xplora.asked.at(-1)!.variables["date"]).toBe(Date.UTC(2026, 11, 1, 10) / 1000);
   });
+});
+
+it("says of an empty day that Xplora may not have it any more, unless it's a recent one", async () => {
+  const daysAgo = (days: number) => dayAfter(localDay(Date.now(), "Europe/Helsinki"), -days);
+  const history = (date: string) => call("xplora_location_history", { child: "Aino", date });
+  for (const kid of f.xplora.kids) kid.history = [];
+  expect((await history(daysAgo(3))).data).toMatchObject({ stays: [], note: expect.stringContaining("may not have this day any more") });
+  expect((await history(daysAgo(2))).data).toEqual({ child: "Aino", date: daysAgo(2), stays: [] });
 });
 
 describe("what reaches them", () => {
