@@ -69,8 +69,13 @@ describe("where the kids are", () => {
   });
 
   it("says what to do when two watches have one name", async () => {
-    kid("Eero").name = "Aino";
-    expect((await call("xplora_messages", { child: "Aino" })).text).toBe("Which child? Aino, Aino. Give one of them another name in the Xplora app to tell them apart.");
+    const other = kid("Eero");
+    for (const name of ["Aino", "aino"]) {
+      other.name = name;
+      // The list of watches is asked for again after a minute
+      f.clock.now += 120_000;
+      expect((await call("xplora_messages", { child: "Aino" })).text).toBe(`Which child? Aino, ${name}. Give one of them another name in the Xplora app to tell them apart.`);
+    }
   });
 
   it("asks each watch once for a fresh position, and says which didn't answer", async () => {
@@ -246,6 +251,15 @@ describe("sending and changing", () => {
     f.vault.rateLimit = (bucket, ...rest) => (bucket === "messages" ? Promise.reject(restart) : limit(bucket, ...rest));
     expect((await call("xplora_send_message", hello)).text).toContain("Try again");
     expect(f.xplora.count("SendChatText")).toBe(1);
+  });
+
+  it("says to try again after a question that got no answer, but not after a change", async () => {
+    f.xplora.failNext = (name) => (name === "SendChatText" ? "drop" : undefined);
+    const { text } = await call("xplora_send_message", hello);
+    expect(text).toMatch(/may have gone through: don't do it again/);
+    expect(text).not.toMatch(/try again/i);
+    f.xplora.failNext = () => ({ status: 502, body: "<html>" });
+    expect((await call("xplora_messages", { child: "Aino" })).text).toBe("Xplora didn't give a readable answer. Try again in a few minutes.");
   });
 
   it("changes silent times", async () => {

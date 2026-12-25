@@ -65,7 +65,8 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
     const a = await account.request(name, variables, latest);
     if (a.ok) return a;
     if (a.needsSetup) throw new ToolError(`${a.message} The user does that at ${origin}/setup, not in this chat.`);
-    throw new ToolError(a.message);
+    // Only asked, never a change: those may have gone through, and say so
+    throw new ToolError(`${a.message}${a.maybeDone ? " Try again in a few minutes." : ""}`);
   };
   const timeZone = async () => (await account.loginInfo())?.timeZone ?? "UTC";
   const kids = async (latest = false) => read.children((await ask("devices", {}, latest)).data);
@@ -82,7 +83,7 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
   const one = async (name?: string, latest = false): Promise<read.Child> => {
     const found = await chosen(name, latest);
     const names = found.map((c) => c.name);
-    if (found.length > 1) throw new ToolError(`Which child? ${names.join(", ")}.${new Set(names).size < names.length ? " Give one of them another name in the Xplora app to tell them apart." : ""}`);
+    if (found.length > 1) throw new ToolError(`Which child? ${names.join(", ")}.${new Set(names.map((n) => n.toLowerCase())).size < names.length ? " Give one of them another name in the Xplora app to tell them apart." : ""}`);
     return found[0]!;
   };
   /** Zones only add a name to a position, so a failure leaves them out */
