@@ -82,6 +82,8 @@ export class XploraApi {
       userLang: "en-GB",
       timeZone: login.timeZone,
     });
+    // No word about the sign-in isn't a no. A null is one, or could be: trying on could get the account blocked
+    if (data["signInWithEmailOrPhone"] === undefined) throw new XploraError("unreachable", "Xplora's answer to the sign-in said nothing about it. Try again in a few minutes.");
     const s = data["signInWithEmailOrPhone"] as { token?: string; expireDate?: unknown; user?: { id?: string } } | null;
     if (!s?.token || !s.user?.id) throw new XploraError("auth", "Xplora didn't sign this account in.");
     const now = this.now();
