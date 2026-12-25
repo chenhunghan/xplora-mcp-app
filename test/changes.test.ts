@@ -109,6 +109,27 @@ describe("school mode for now", () => {
     expect((await stop()).text).toContain("didn't put");
   });
 
+  const REFUSED = { status: 200, body: '{"errors":[{"code":"E200011","message":"failed."}]}' };
+  const NO = { status: 200, body: '{"data":{"addSilentTime":false}}' };
+  const LOST = { status: 502, body: "<html>" };
+  it.each([
+    [true, "AddSilentTime", REFUSED, /E200011.*has ended, and no new one was started\.$/],
+    [true, "AddSilentTime", NO, /didn't accept it\. .*has ended, and no new one was started\.$/],
+    [true, "AddSilentTime", LOST, /has ended.*new one may have started: don't do it again.*xplora_watch_settings/],
+    [true, "RemoveSilentTime", LOST, /may have ended, and no new one was started.*xplora_watch_settings/],
+    [true, "RemoveSilentTime", REFUSED, /Nothing was done\.$/],
+    [true, "SlientTimes", LOST, /Nothing was done\.$/],
+    [false, "AddSilentTime", REFUSED, /Nothing was done\.$/],
+    [false, "AddSilentTime", LOST, /may have gone through: don't do it again/],
+  ])("says how things stand when a new end isn't taken (one is on: %s, %s fails, %#)", async (on, name, answer, said) => {
+    if (on) await start("17:00");
+    f.xplora.failNext = (n) => (n === name ? answer : undefined);
+    const { error, text } = await start("18:00");
+    expect([error, text]).toEqual([true, expect.stringMatching(said)]);
+    // Never on for longer than was asked, and never in two ways
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual(on && name !== "AddSilentTime" ? [1020] : []);
+  });
+
   it("says when weekly hours keep the watch in it for longer, whether it's started or stopped", async () => {
     Object.assign(kid("Aino").silent[0]!, { start: 990, end: 1200, status: "ENABLE" });
     expect((await start("17:00")).data["done"]).toMatch(/until 20:00.*ends by itself at 17:00, but/);

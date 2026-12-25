@@ -28,8 +28,13 @@ export interface Temporary {
   tries: number;
 }
 
-/** With the end of one that isn't on the watch but can still come: Xplora never answered when it was added */
-export type Ended = Answer & { mayCome?: number };
+/** What became of those that were there */
+export type Ended = Answer & {
+  /** The end of one that isn't on the watch but can still come: Xplora never answered when it was added */
+  mayCome?: number;
+  /** How many were ended before a new one was tried; missing when it didn't get that far */
+  ended?: number;
+};
 
 const MIN = 60_000;
 const PREFIX = "temporary:";
@@ -64,12 +69,16 @@ export class Temporaries {
     return this.alone(() => this.addNow(kind, uid, variables, until));
   }
 
-  /** Ends a child's that are on, then adds this one. */
+  /**
+   * Ends a child's that are on, then adds this one: if only the first works,
+   * the watch can be used, and isn't silent for longer than was asked. The other
+   * way round also needs Xplora to take two that overlap, which was never seen.
+   */
   replace(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Ended> {
     return this.alone(async () => {
       const before = await this.endNow(uid, kind, (t) => t.until > this.now());
       if (!before.ok) return before;
-      return { ...(await this.addNow(kind, uid, variables, until)), ...(before.mayCome && { mayCome: before.mayCome }) };
+      return { ...(await this.addNow(kind, uid, variables, until)), ended: Number(before.data), ...(before.mayCome && { mayCome: before.mayCome }) };
     });
   }
 
