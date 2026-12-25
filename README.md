@@ -8,6 +8,7 @@ Unofficial: not affiliated with Xplora. It uses the private API behind Xplora's 
 - *"Who called my daughter's watch today, and did she answer?"*
 - *"Tell her that dinner is at six."*
 - *"Turn on school mode until three."*
+- *"Tell me every school morning if a watch's battery is low."*
 
 ## What your assistant can do
 
@@ -102,7 +103,7 @@ This means whoever controls this repository can change the code that sees where 
 
 ## Limits
 
-Xplora blocks accounts that ask too often. This server asks only when you do (except once, to end a temporary school mode or remove an alarm that has rung), reuses its sign-in (about 35 days) and recent answers, and stops at 300 requests an hour and 8 sign-ins a day. If Xplora refuses your password it stops trying until you enter it again.
+Xplora blocks accounts that ask too often. This server does nothing by itself, except to end a temporary school mode or remove an alarm that has rung. Otherwise it asks Xplora only when an assistant does, and that can be a routine you've set up: every 30 minutes at most. It reuses its sign-in (about 35 days) and recent answers, and stops at 300 requests an hour and 8 sign-ins a day. If Xplora refuses your password it stops trying until you enter it again.
 
 ## Questions and answers
 
@@ -120,7 +121,7 @@ The server is free and open source, and Cloudflare's free plan is enough. Whethe
 
 ### Does it tell me when something happens?
 
-No. It answers when you ask. SOS alerts reach you in the Xplora app.
+Not by itself. But an assistant that has routines can look regularly and tell you, for example, that a child got to school or that a battery is low. Don't rely on that for SOS: those alerts reach you in the Xplora app.
 
 ## Development
 

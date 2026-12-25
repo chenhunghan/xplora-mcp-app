@@ -47,7 +47,7 @@ The same Durable Object class, tools and pages as on Cloudflare; `src/local/` on
 
 - Never log requests, tool arguments, answers, tokens or logins. Observability is off in `wrangler.jsonc`.
 - Real credentials never go into chat, the repo or logs. The owner enters them on `/setup` or in the probe. Tests never contact Xplora, never use the real `~/.xplora-mcp-app` and never open a browser: use `test/local/support/computer.ts`.
-- Xplora blocks heavy users (support named 3,000 requests an hour). Nothing polls on its own; the only thing that runs unasked is removing what `src/temporary.ts` added. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
+- Xplora blocks heavy users (support named 3,000 requests an hour). The server itself never polls; the only thing it does unasked is removing what `src/temporary.ts` added. A call from an assistant, also from a routine, is a person's use: the instructions and `docs/muse.md` tell assistants to be proactive, and to look every 30 minutes at most. Keep the request and sign-in caps. A refused login is never tried again until the owner saves it again.
 - Every connected app can use every tool: no switch, and nothing tells the app to ask first, by the owner's choice. The connect page says what it can do. Sending and changing are capped per hour, are never retried except after a refused token, and say so when the outcome is unknown.
 - On Cloudflare, the Durable Objects stay in the EU jurisdiction. Changing that, or their names, on a deployed server loses the login.
 - `E000004` means a dead token, a wrong password, a blocked account or a retired app key: don't claim to know which.
