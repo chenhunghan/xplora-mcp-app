@@ -296,7 +296,8 @@ export function schoolMode(raw: unknown, timeZone: string, now: number) {
   const at = minutes(local.slice(11, 16));
   const on = list(raw).filter((s) => s["status"] === "ENABLE");
   const times = on.map((s) => ({ start: num(s["start"]), end: num(s["end"]), repeat: String(s["weekRepeat"]) }));
-  const known = times.flatMap(({ start, end, repeat }) => (start === undefined || end === undefined || start === end || !/^(?=.*1)[01]{7}$/.test(repeat) ? [] : [{ start, end, repeat }]));
+  const inDay = (minute: number | undefined): minute is number => Number.isInteger(minute) && minute! >= 0 && minute! <= 1440;
+  const known = times.flatMap(({ start, end, repeat }) => (inDay(start) && inDay(end) && start !== end && /^(?=.*1)[01]{7}$/.test(repeat) ? [{ start, end, repeat }] : []));
   const unclear = known.length < times.length;
   /** The latest end of those that hold this minute, both counted from the start of today; 0 when none does */
   const heldUntil = (minute: number): number => {

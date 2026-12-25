@@ -91,6 +91,10 @@ describe("school mode", () => {
     for (const times of [[time(0, 1440, "1111111")], [time(480, 840, "0111110"), time(null, 900, "0010000")]]) expect(read.schoolMode(times, HELSINKI, at(22, 11))).toEqual({ switchedOn: true, activeNow: true });
   });
 
+  it("can't tell from times that are no minutes of a day", () => {
+    for (const [start, end] of [[960, -1], [960, 1500], [-30, 1200], [960, 1200.5]]) expect(read.schoolMode([time(start, end, "0010000")], HELSINKI, at(22, 16, 5))).toEqual({ switchedOn: true });
+  });
+
   it("is off when nothing is switched on, and says nothing it can't know", () => {
     expect(read.schoolMode([time(480, 840, "1111111", "DISABLE")], HELSINKI, at(22, 11))).toEqual({ switchedOn: false, activeNow: false });
     expect(read.schoolMode([], HELSINKI, at(22, 11))).toEqual({ switchedOn: false, activeNow: false });
