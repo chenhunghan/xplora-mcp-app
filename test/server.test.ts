@@ -188,6 +188,30 @@ describe("sending and changing", () => {
     expect(f.xplora.count("SendChatText")).toBe(2);
   });
 
+  it("doesn't invite sending twice when this server restarts before it hears the answer", async () => {
+    const real = f.account.request.bind(f.account);
+    const restart = new Error("Durable Object reset because its code was updated.");
+    const lost = (name: string, sent: boolean) =>
+      void (f.account.request = async (...a) => {
+        if (a[0] !== name) return real(...a);
+        if (sent) await real(...a);
+        throw restart;
+      });
+    lost("sendText", true);
+    expect((await call("xplora_send_message", hello)).text).toMatch(/may have gone through: don't do it again\. Look in xplora_messages/);
+    expect(kid("Aino").chats.filter((c) => c.data["text"] === "Come home")).toHaveLength(1);
+    lost("addAlarm", true);
+    expect((await call("xplora_alarm", { child: "Aino", action: "add", at: "07:15", days: ["mon"] })).text).toMatch(/don't do it again\. Look in xplora_watch_settings/);
+    // Nothing was sent yet: trying again is right
+    lost("devices", false);
+    expect((await call("xplora_send_message", hello)).text).toContain("Try again");
+    f.account.request = real;
+    const limit = f.vault.rateLimit.bind(f.vault);
+    f.vault.rateLimit = (bucket, ...rest) => (bucket === "messages" ? Promise.reject(restart) : limit(bucket, ...rest));
+    expect((await call("xplora_send_message", hello)).text).toContain("Try again");
+    expect(f.xplora.count("SendChatText")).toBe(1);
+  });
+
   it("changes silent times", async () => {
     const change = async (args: object) => (await call("xplora_silent_time", { child: "Eero", ...args })).data["done"];
     expect(await change({ action: "add", from: "21:00", to: "07:30", days: ["sun", "sat"] })).toContain("Added");

@@ -45,7 +45,11 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
   const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string, check = SETTINGS): Promise<CallToolResult> => {
     const { limit, windowMs } = LIMITS[budget];
     if (!(await account.rateLimit(budget, limit, windowMs)).ok) return fail(`${limit} ${budget} in the last hour is this server's limit. Nothing was done.`);
-    const a = await run();
+    const a = await run().catch((err: unknown): Answer => {
+      if (err instanceof ToolError) throw err;
+      // The Durable Object went away, for example for an update: it may have sent it by then
+      return { ok: false, message: "This server lost track of it.", maybeDone: true };
+    });
     // Yes is true, a number, an id or the new entry, depending on the change
     if (a.ok && (a.data || a.data === 0)) return ok({ done });
     if (a.ok && a.data === false) return fail("Xplora didn't accept it. Nothing was done.");
