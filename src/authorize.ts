@@ -9,7 +9,7 @@ import { assistantAt } from "./assistants.js";
 import { Sealer } from "./crypto.js";
 import { encryptionKey, vaultOf, type WorkerEnv } from "./env.js";
 import { ask, escapeHtml, page, TICK } from "./html.js";
-import { hiddenField, logIn, loginPage } from "./login.js";
+import { comesBack, hiddenField, logIn, loginPage } from "./login.js";
 import { askPin, checkPin, clientKey, endPass, givePass, hasPass, noPinPage, pinConfigured, pinHelp, sameOrigin } from "./pin.js";
 
 const PATH = "/authorize";
@@ -105,16 +105,16 @@ async function next(request: Request, env: WorkerEnv): Promise<Response> {
     if (!(await hasPass(request, env, PATH, pending.id))) return pinStep(pending, sealed, env, "Enter your PIN again.");
     const saved = await logIn(request, env, data);
     if (!saved.ok) return loginPage(env, { sent: data, refused: saved, hidden });
-  } else {
-    const pin = await checkPin(env, request, String(data.get("pin") ?? ""));
-    if (!pin.ok) return pinStep(pending, sealed, env, pin.message);
-    const login = await vaultOf(env).loginInfo();
-    if (!login || login.refused) return loginPage(env, { hidden, expired: login?.refused ?? false, headers: { "Set-Cookie": await givePass(request, env, PATH, pending.id) } });
+    return connect(request, env, pending, await comesBack(env, true));
   }
+  const pin = await checkPin(env, request, String(data.get("pin") ?? ""));
+  if (!pin.ok) return pinStep(pending, sealed, env, pin.message);
+  const login = await vaultOf(env).loginInfo();
+  if (!login || login.refused) return loginPage(env, { hidden, expired: login?.refused ?? false, headers: { "Set-Cookie": await givePass(request, env, PATH, pending.id) } });
   return connect(request, env, pending);
 }
 
-async function connect(request: Request, env: WorkerEnv, { authRequest, app }: Pending): Promise<Response> {
+async function connect(request: Request, env: WorkerEnv, { authRequest, app }: Pending, warning = ""): Promise<Response> {
   const metadata = { client: app.kind === "computer" ? `${app.name} (on a computer)` : app.name };
   const done = await env.OAUTH_PROVIDER.completeAuthorization({ request: authRequest, userId: "owner", metadata, scope: authRequest.scope, props: {} }).catch(() => null);
   // Its registration ended meanwhile, or its own site didn't answer
@@ -122,9 +122,10 @@ async function connect(request: Request, env: WorkerEnv, { authRequest, app }: P
   return page({
     title: "Done.",
     above: TICK,
-    body: `<p>You can ask:</p><p class="say">Where are the kids?</p>
+    body: `${warning}<p>You can ask:</p><p class="say">Where are the kids?</p>
 <div class="end"><a class="go" href="${escapeHtml(done.redirectTo)}">Go back to ${escapeHtml(inApp(app))}</a></div>`,
-    refresh: done.redirectTo,
+    // Not before the warning is read
+    ...(!warning && { refresh: done.redirectTo }),
     headers: { "Set-Cookie": endPass(request, PATH) },
   });
 }

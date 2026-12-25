@@ -324,6 +324,43 @@ describe("settings", () => {
     expect(await account.loginInfo()).toBeNull();
   });
 
+  it("say what stays on a watch when the login that would take it off is removed or replaced", async () => {
+    const COMES_BACK = "will come back every week. Remove";
+    for (const extra of [{}, LOCAL]) {
+      const { browser, temporaries, xplora, clock } = site(undefined, extra);
+      const until = clock.now + 60 * MIN;
+      const me = browser();
+      await me.submit("/setup", extra === LOCAL ? { "new-pin": PIN, again: PIN } : { action: "pin", pin: PIN });
+      const log = async () => ((clock.now += MIN), me.submit("/setup?show=again", { action: "login", ...LOGIN }));
+      const remove = async () => [await me.open("/setup?show=remove"), await me.submit("/setup?show=remove", { action: "forget" })] as const;
+      await log();
+      for (const res of await remove()) expect(await res.text()).not.toContain(COMES_BACK);
+
+      await log();
+      await temporaries.add("silentTime", "kid-1", { start: 960, end: 1020, weekRepeat: "0010000", description: "" }, until);
+      const flow = extra === LOCAL ? "On your computer" : "Settings";
+      expect(await seePage((await remove())[0], flow, "Login: remove, with school mode on")).toContain(`School mode ${COMES_BACK} it in the Xplora app.`);
+      expect(await (await log()).text()).not.toContain(COMES_BACK);
+      await temporaries.add("alarm", "kid-1", { name: "Alarm", occurMin: 1100, start: 1100, weekRepeat: "0010000" }, until);
+      const [asked, removed] = await remove();
+      await seePage(asked, flow, "Login: remove, with school mode and an alarm");
+      const said = await seePage(removed, flow, "After removing the login, with school mode and an alarm");
+      expect([said.includes("Login removed"), said.includes(`School mode and an alarm ${COMES_BACK} them in the Xplora app.`)]).toEqual([true, true]);
+
+      xplora.kids.shift();
+      expect(await seePage(await log(), flow, "Login: done, without one of the watches")).toContain(`This login doesn't have all your watches. School mode and an alarm ${COMES_BACK}`);
+      if (extra === LOCAL) continue;
+      await remove();
+      clock.now += MIN;
+      const tx = hidden(await (await me.open(connectAt(CLAUDE))).text(), "tx");
+      await me.submit("/authorize", { tx, pin: PIN });
+      const connected = await seePage(await me.submit("/authorize", { tx, account: EMAIL, password: PASSWORD }), "Connect", "3 Done, without one of the watches");
+      expect(connected).toContain(COMES_BACK);
+      // It would be gone before it's read
+      expect(connected).not.toContain("http-equiv");
+    }
+  });
+
   it("change the time zone by city, and keep it when logging in again elsewhere", async () => {
     const { me, account, browser } = await opened();
     await me.submit("/setup", { action: "login", ...LOGIN });

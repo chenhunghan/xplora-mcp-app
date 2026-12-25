@@ -7,6 +7,7 @@
 import type { Answer } from "./account.js";
 import type { VaultStorage } from "./vault.js";
 import type { OperationName } from "./xplora/operations.js";
+import { children } from "./xplora/read.js";
 
 export type TemporaryKind = "silentTime" | "alarm";
 
@@ -43,6 +44,9 @@ const AGAIN = [5 * MIN, 15 * MIN, 60 * MIN, 6 * 60 * MIN];
 /** Six days of trying. Not six days since it was over: a computer that was off that long has only begun to try. */
 const TRIES = 28;
 
+/** It's kept, so that the settings say so, and tried again when something else is due or the child's are ended. */
+export const givenUp = (t: Temporary): boolean => t.tries >= TRIES;
+
 export class Temporaries {
   private last: Promise<unknown> = Promise.resolve();
 
@@ -54,8 +58,8 @@ export class Temporaries {
     private now: () => number = Date.now,
   ) {}
 
-  async list(uid: string, kind: TemporaryKind): Promise<Temporary[]> {
-    return [...(await this.all()).values()].filter((t) => t.uid === uid && t.kind === kind);
+  async list(uid?: string, kind?: TemporaryKind): Promise<Temporary[]> {
+    return [...(await this.all()).values()].filter((t) => (!uid || t.uid === uid) && (!kind || t.kind === kind));
   }
 
   /** One at a time, from the look to the last answer: what's still being added isn't on the watch yet. */
@@ -128,9 +132,11 @@ export class Temporaries {
   private async dueNow(): Promise<void> {
     for (const [key, t] of await this.all()) {
       if (t.next > this.now()) continue;
-      if ((await this.remove(key, t)).ok) continue;
-      if (t.tries + 1 >= TRIES) await this.storage.delete(key);
-      else await this.storage.put(key, { ...t, tries: t.tries + 1, next: this.now() + AGAIN[Math.min(t.tries, AGAIN.length - 1)]! });
+      const a = await this.remove(key, t);
+      if (a.ok) continue;
+      // Not counted while no login has this child, however long that is: the next one that does can take it off
+      const [tries, wait] = a.needsSetup ? [t.tries, AGAIN.at(-1)!] : [t.tries + 1, AGAIN[Math.min(t.tries, AGAIN.length - 1)]!];
+      await this.storage.put(key, { ...t, tries, next: this.now() + wait });
     }
     await this.schedule();
   }
@@ -140,7 +146,7 @@ export class Temporaries {
   }
 
   private async schedule(): Promise<void> {
-    const times = [...(await this.all()).values()].map((t) => t.next);
+    const times = [...(await this.all()).values()].filter((t) => !givenUp(t)).map((t) => t.next);
     await this.wake(times.length ? Math.min(...times) : null);
   }
 
@@ -162,6 +168,11 @@ export class Temporaries {
       const a = await this.request(remove, { [id]: found["id"] });
       if (!a.ok) return a;
       if (!a.data && a.data !== 0) return { ok: false, message: "Xplora didn't confirm it.", maybeDone: true };
+    } else {
+      // For a child that this login doesn't have, Xplora's list is empty too
+      const kids = await this.request("devices", {});
+      if (!kids.ok) return { ...kids, maybeDone: false };
+      if (!children(kids.data).some((c) => c.uid === t.uid)) return { ok: false, message: "This login doesn't have that watch.", needsSetup: true };
     }
     await this.storage.delete(key);
     return { ok: true, data: 1, userId: now.userId };

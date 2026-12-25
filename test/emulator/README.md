@@ -32,6 +32,8 @@ Answers every request this server can make, for a made-up family. The end-to-end
 - What the newer watch does with `offset`: here it ignores it.
 - That the older watch means the same by `call_type`.
 - What stickers look like (from community clients).
+- That a child of another account gets the same empty list as one that doesn't exist.
+- Who sends an SOS: here the child.
 - That Xplora takes silent times that overlap (here it does), and that the watch is silent while any of them is on.
 - That `E200011` means "too soon after another change" (a minute here).
 - How long the unread count lags (a minute here).

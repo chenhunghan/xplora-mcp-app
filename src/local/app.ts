@@ -33,6 +33,6 @@ export const app: App<Env> = {
       sealer: new Sealer(() => encryptionKey(env)),
       removalNote: "Xplora would repeat it every week, so this server takes it off the watch afterwards. If this computer is asleep then, it does so on waking up; if it's off, when an assistant next uses this server.",
     }),
-  // What's left on a watch comes back every week. It's a week away at most, or six more days when Xplora can't be reached.
+  // What's left on a watch comes back every week. It's a week away at most, or six more days when Xplora can't be reached. Without a login it's until there's one.
   waitsFor: () => true,
 };

@@ -9,7 +9,7 @@ import mapView from "./map.html";
 import { tileLink } from "./tiles.js";
 import { dayAfter, localDay, noon } from "./time.js";
 import { guarded, ok, ToolError } from "./tool-result.js";
-import type { Ended, Temporary, TemporaryKind } from "./temporary.js";
+import { givenUp, type Ended, type Temporary, type TemporaryKind } from "./temporary.js";
 import type { Limited } from "./vault.js";
 import type { OperationName } from "./xplora/operations.js";
 import * as read from "./xplora/read.js";
@@ -24,7 +24,7 @@ export interface Account {
   /** The same, in place of the child's that are on */
   replaceTemporary(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Ended>;
   endTemporary(uid: string, kind: TemporaryKind): Promise<Ended>;
-  temporary(uid: string, kind: TemporaryKind): Promise<Temporary[]>;
+  temporary(uid?: string, kind?: TemporaryKind): Promise<Temporary[]>;
 }
 
 export interface ServerOptions {
@@ -307,7 +307,11 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
         const [silent, alarms, zones, contacts] = await Promise.all((["silentTimes", "alarms", "safeZones", "contacts"] as const).map((name) => ask(name, { uid: c.uid })));
         const schoolMode = read.schoolMode(silent!.data, tz, Date.now());
         const [forNow, once] = await Promise.all([account.temporary(c.uid, "silentTime"), account.temporary(c.uid, "alarm")]);
-        const marked = <T extends { id: string }>(items: T[], temporary: Temporary[]) => items.map((x) => (temporary.some((t) => t.id === x.id) ? { ...x, removedByItself: true } : x));
+        const marked = <T extends { id: string }>(items: T[], temporary: Temporary[]) =>
+          items.map((x) => {
+            const t = temporary.find((t) => t.id === x.id);
+            return t ? { ...x, [givenUp(t) ? "couldNotBeRemoved" : "removedByItself"]: true } : x;
+          });
         return ok({ child: c.name, ...(schoolMode && { schoolMode }), silentTimes: marked(read.silentTimes(silent!.data), forNow), alarms: marked(read.alarms(alarms!.data), once), safeZones: read.zones(zones!.data), contacts: read.contacts(contacts!.data) });
       }),
   );

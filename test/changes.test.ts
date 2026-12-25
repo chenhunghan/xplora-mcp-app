@@ -38,6 +38,19 @@ describe("school mode for now", () => {
     expect(kid("Aino").silent).toHaveLength(2);
   });
 
+  it("is shown as left behind when it couldn't be ended", async () => {
+    await start("17:30");
+    f.xplora.down = (name) => name === "RemoveSilentTime";
+    while (f.alarm.at) {
+      at(f.alarm.at);
+      delete f.alarm.at;
+      await f.temporaries.due();
+    }
+    const left = (await settings("Aino"))["silentTimes"][2];
+    expect(left).toMatchObject({ from: "16:00", to: "17:30", couldNotBeRemoved: true });
+    expect(left).not.toHaveProperty("removedByItself");
+  });
+
   it("goes past midnight, but not further than 12 hours", async () => {
     at(START + 6 * HOUR);
     expect((await start("07:00")).error).toBe(false);

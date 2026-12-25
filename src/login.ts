@@ -1,10 +1,11 @@
 /** "Log in to Xplora": the last step of connecting an assistant while no login is saved, and a question of its own in settings. */
 import { createHash } from "node:crypto";
 import type { Saved } from "./account.js";
-import { vaultOf, type Env } from "./env.js";
+import { accountOf, vaultOf, type Env } from "./env.js";
 import { ask, escapeHtml, field, page, takesLong } from "./html.js";
 import { validTimeZone } from "./time.js";
 import type { Login } from "./xplora/api.js";
+import { children } from "./xplora/read.js";
 
 type Refused = Exclude<Saved, { ok: true }>;
 
@@ -77,6 +78,20 @@ export async function logIn(request: Request, env: Env, data: FormData): Promise
   const vault = vaultOf(env);
   const login = readLogin(data, (await vault.loginInfo())?.timeZone ?? timeZoneHere(request));
   return "ok" in login ? login : vault.saveLogin(login);
+}
+
+/** What this server should still take off a watch but can't: all of it without a login, else what's on a watch that the login doesn't have. */
+export async function comesBack(env: Env, loggedIn = false): Promise<string> {
+  const account = accountOf(env);
+  let left = await account.temporary();
+  if (loggedIn && left.length) {
+    const kids = await account.request("devices");
+    left = kids.ok ? left.filter((t) => !children(kids.data).some((c) => c.uid === t.uid)) : [];
+  }
+  if (!left.length) return "";
+  const [school, alarm] = (["silentTime", "alarm"] as const).map((kind) => left.some((t) => t.kind === kind));
+  const what = school && alarm ? "School mode and an alarm" : school ? "School mode" : "An alarm";
+  return `<p class="warn">${loggedIn ? "This login doesn't have all your watches. " : ""}${what} will come back every week. Remove ${school && alarm ? "them" : "it"} in the Xplora app.</p>`;
 }
 
 export const hiddenField = (name: string, value: string): string => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
