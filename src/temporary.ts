@@ -28,6 +28,9 @@ export interface Temporary {
   tries: number;
 }
 
+/** With the end of one that isn't on the watch but can still come: Xplora never answered when it was added */
+export type Ended = Answer & { mayCome?: number };
+
 const MIN = 60_000;
 const PREFIX = "temporary:";
 /** After this many failures, the last one repeats. Each asks Xplora at most twice. */
@@ -36,6 +39,8 @@ const AGAIN = [5 * MIN, 15 * MIN, 60 * MIN, 6 * 60 * MIN];
 const TRIES = 28;
 
 export class Temporaries {
+  private last: Promise<unknown> = Promise.resolve();
+
   constructor(
     private storage: VaultStorage,
     private request: (name: OperationName, variables: Record<string, unknown>, latest?: boolean) => Promise<Answer>,
@@ -48,7 +53,27 @@ export class Temporaries {
     return [...(await this.all()).values()].filter((t) => t.uid === uid && t.kind === kind);
   }
 
-  async add(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Answer> {
+  /** One at a time, from the look to the last answer: what's still being added isn't on the watch yet. */
+  private alone<T>(step: () => Promise<T>): Promise<T> {
+    const done = this.last.then(step);
+    this.last = done.catch(() => undefined);
+    return done;
+  }
+
+  add(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Answer> {
+    return this.alone(() => this.addNow(kind, uid, variables, until));
+  }
+
+  /** Ends a child's that are on, then adds this one. */
+  replace(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Ended> {
+    return this.alone(async () => {
+      const before = await this.endNow(uid, kind, (t) => t.until > this.now());
+      if (!before.ok) return before;
+      return { ...(await this.addNow(kind, uid, variables, until)), ...(before.mayCome && { mayCome: before.mayCome }) };
+    });
+  }
+
+  private async addNow(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Answer> {
     const { add, start } = KINDS[kind];
     const key = `${PREFIX}${crypto.randomUUID()}`;
     const record: Temporary = { kind, uid, start: Number(variables[start]), weekRepeat: String(variables["weekRepeat"]), until, next: until + MIN, tries: 0 };
@@ -66,20 +91,32 @@ export class Temporaries {
   }
 
   /** Removes a child's now. `data` is how many there were. */
-  async end(uid: string, kind: TemporaryKind): Promise<Answer> {
+  end(uid: string, kind: TemporaryKind): Promise<Ended> {
+    return this.alone(() => this.endNow(uid, kind));
+  }
+
+  private async endNow(uid: string, kind: TemporaryKind, which: (t: Temporary) => boolean = () => true): Promise<Ended> {
     let removed = 0;
+    let mayCome: number | undefined;
+    let failed: Extract<Answer, { ok: false }> | undefined;
     for (const [key, t] of await this.all()) {
-      if (t.uid !== uid || t.kind !== kind) continue;
+      if (t.uid !== uid || t.kind !== kind || !which(t)) continue;
       const a = await this.remove(key, t);
-      if (!a.ok) return a;
-      removed += 1;
+      if (!a.ok) failed = { ...a, maybeDone: a.maybeDone || failed?.maybeDone };
+      else if (a.data) removed += 1;
+      else mayCome = Math.max(mayCome ?? 0, t.until);
     }
     await this.schedule();
-    return { ok: true, data: removed, userId: "" };
+    if (failed) return { ...failed, maybeDone: failed.maybeDone || removed > 0 };
+    return { ok: true, data: removed, userId: "", ...(mayCome && { mayCome }) };
   }
 
   /** Removes what's over. */
-  async due(): Promise<void> {
+  due(): Promise<void> {
+    return this.alone(() => this.dueNow());
+  }
+
+  private async dueNow(): Promise<void> {
     for (const [key, t] of await this.all()) {
       if (t.next > this.now()) continue;
       if ((await this.remove(key, t)).ok) continue;
@@ -98,13 +135,20 @@ export class Temporaries {
     await this.wake(times.length ? Math.min(...times) : null);
   }
 
-  /** Looks before it removes, so trying again can't hit anything else. */
+  /**
+   * Looks before it removes, so trying again can't hit anything else. Without
+   * an id it goes by the time and days, and can't tell the family's own one at
+   * just those from this. `data` is 0 when it isn't there but can still come.
+   */
   private async remove(key: string, t: Temporary): Promise<Answer> {
     const { list, remove, id, start } = KINDS[t.kind];
     const now = await this.request(list, { uid: t.uid }, true);
-    if (!now.ok) return now;
+    // It only looked
+    if (!now.ok) return { ...now, maybeDone: false };
     if (!Array.isArray(now.data)) return { ok: false, message: "Xplora didn't say what's on the watch." };
-    const found = (now.data as Record<string, unknown>[]).find((x) => (t.id ? String(x["id"]) === t.id : Number(x[start]) === t.start && x["weekRepeat"] === t.weekRepeat));
+    const known = new Set([...(await this.all()).values()].map((o) => o.id));
+    const found = (now.data as Record<string, unknown>[]).find((x) => (t.id ? String(x["id"]) === t.id : !known.has(String(x["id"])) && Number(x[start]) === t.start && x["weekRepeat"] === t.weekRepeat));
+    if (!found && !t.id && t.until > this.now()) return { ok: true, data: 0, userId: now.userId };
     if (found) {
       const a = await this.request(remove, { [id]: found["id"] });
       if (!a.ok) return a;

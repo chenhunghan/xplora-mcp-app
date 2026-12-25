@@ -39,6 +39,9 @@ export class XploraVault extends DurableObject<Env> {
   addTemporary(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number) {
     return this.temporaries.add(kind, uid, variables, until);
   }
+  replaceTemporary(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number) {
+    return this.temporaries.replace(kind, uid, variables, until);
+  }
   endTemporary(uid: string, kind: TemporaryKind) {
     return this.temporaries.end(uid, kind);
   }

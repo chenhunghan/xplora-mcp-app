@@ -9,7 +9,7 @@ import mapView from "./map.html";
 import { tileLink } from "./tiles.js";
 import { dayAfter, localDay, noon } from "./time.js";
 import { guarded, ok, ToolError } from "./tool-result.js";
-import type { Temporary, TemporaryKind } from "./temporary.js";
+import type { Ended, Temporary, TemporaryKind } from "./temporary.js";
 import type { Limited } from "./vault.js";
 import type { OperationName } from "./xplora/operations.js";
 import * as read from "./xplora/read.js";
@@ -21,7 +21,9 @@ export interface Account {
   rateLimit(bucket: string, limit: number, windowMs: number): Promise<Limited>;
   /** Adds a silent time or alarm that this server removes when it's over */
   addTemporary(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Answer>;
-  endTemporary(uid: string, kind: TemporaryKind): Promise<Answer>;
+  /** The same, in place of the child's that are on */
+  replaceTemporary(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Ended>;
+  endTemporary(uid: string, kind: TemporaryKind): Promise<Ended>;
   temporary(uid: string, kind: TemporaryKind): Promise<Temporary[]>;
 }
 

@@ -122,15 +122,19 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
     ({ child, action, until }) =>
       guarded(async () => {
         const [c, tz] = await Promise.all([one(child), timeZone()]);
-        const running = (await account.temporary(c.uid, "silentTime")).length;
+        const clock = (at: number) => localTime(at, tz).slice(11, 16);
         /** By all of its silent times, and what was just added; undefined when Xplora doesn't say */
         const schoolMode = async (...added: object[]) => {
           const a = await account.request("silentTimes", { uid: c.uid }, true).catch(() => undefined);
           return a?.ok && Array.isArray(a.data) ? read.schoolMode([...a.data, ...added], tz, Date.now()) : undefined;
         };
         if (action === "stop") {
-          if (!running) throw missing(`This server didn't put ${c.name}'s watch in school mode. If it's in its weekly hours, switch those off with xplora_silent_time.`);
-          return change("changes", () => account.endTemporary(c.uid, "silentTime"), async () => {
+          const end = async (): Promise<Answer> => {
+            const a = await account.endTemporary(c.uid, "silentTime");
+            if (a.ok && a.mayCome) throw new ToolError(`School mode for now isn't on ${c.name}'s watch at the moment. But Xplora never confirmed that it was started, so it can still come on. Then it ends by itself at ${clock(a.mayCome)}, or stop it again.`);
+            return a.ok && !a.data ? { ok: false, message: `This server didn't put ${c.name}'s watch in school mode. If it's in its weekly hours, switch those off with xplora_silent_time.` } : a;
+          };
+          return change("changes", end, async () => {
             const { activeNow, until: later } = (await schoolMode()) ?? {};
             if (activeNow) return `Ended what was started for now, but ${c.name}'s watch is still in school mode${later ? ` until ${later}` : ""} by its other silent times. xplora_silent_time switches those off.`;
             return activeNow === false ? `Ended school mode on ${c.name}'s watch` : `Ended what was started for now on ${c.name}'s watch. Whether another silent time is on couldn't be checked.`;
@@ -143,18 +147,18 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
         const end = later > now ? later : moment(dayAfter(today), until, tz);
         if (end - now > LONGEST_MS) throw missing(`${until} is more than 12 hours away. For regular hours use xplora_silent_time.`);
         if (end - now < 2 * 60_000) throw missing(`${until} is less than two minutes away.`);
-        const start = read.minutes(localTime(now, tz).slice(11, 16));
+        const start = read.minutes(clock(now));
         const silent = { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" };
+        let mayCome = 0;
         const add = async (): Promise<Answer> => {
-          // A new end replaces the old one
-          const ended = running ? await account.endTemporary(c.uid, "silentTime") : undefined;
-          if (ended && !ended.ok) return ended;
-          return account.addTemporary("silentTime", c.uid, silent, end);
+          const a = await account.replaceTemporary("silentTime", c.uid, silent, end);
+          mayCome = a.mayCome ?? 0;
+          return a;
         };
         return change("changes", add, async () => {
           const { until: later } = (await schoolMode({ ...silent, status: "ENABLE" })) ?? {};
           const itself = later === until ? "It ends by itself." : `What was started now ends by itself at ${until}, but ${later ? "other silent times go on" : "other silent times may go on"} after that.`;
-          return removedLater(`${c.name}'s watch is in school mode until ${later ?? `at least ${until}`}, once it has heard about it from Xplora. ${itself}`);
+          return removedLater(`${c.name}'s watch is in school mode until ${later ?? `at least ${until}`}, once it has heard about it from Xplora. ${itself}${mayCome > end ? ` An earlier start that Xplora never confirmed could still keep it silent until ${clock(mayCome)}.` : ""}`);
         });
       }),
   );

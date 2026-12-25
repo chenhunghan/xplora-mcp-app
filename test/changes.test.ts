@@ -56,6 +56,59 @@ describe("school mode for now", () => {
     expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).text).toContain("didn't put");
   });
 
+  const stop = () => call("xplora_school_mode_now", { child: "Aino", action: "stop" });
+  /** Holds the requests that add one, until all are let go */
+  const slowToStart = () => {
+    const letGo: (() => void)[] = [];
+    f.xplora.hold = (name, what) => (name === "AddSilentTime" && what === "request" ? new Promise((go) => letGo.push(go)) : undefined);
+    return { letGo, asked: () => vi.waitFor(() => expect(letGo).toHaveLength(1)) };
+  };
+
+  it("stops what's still being started, also when the start's own answer is lost", async () => {
+    for (const lost of [false, true]) {
+      const { letGo, asked } = slowToStart();
+      const starting = start("17:30");
+      await asked();
+      const stopping = stop();
+      await new Promise((r) => setTimeout(r, 20));
+      if (lost) f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+      letGo[0]!();
+      expect((await starting).error).toBe(lost);
+      expect((await stopping).data["done"]).toBe("Ended school mode on Aino's watch");
+      expect(kid("Aino").silent).toHaveLength(2);
+      expect(f.alarm.at).toBeUndefined();
+    }
+  });
+
+  it("counts the end that was said last, when the first start is still at work", async () => {
+    const { letGo, asked } = slowToStart();
+    const both = [start("18:00"), start("17:00")];
+    await asked();
+    f.xplora.hold = () => undefined;
+    letGo[0]!();
+    expect((await Promise.all(both)).map((r) => r.error)).toEqual([false, false]);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1020]);
+  });
+
+  it("never says it's ended while a start that Xplora didn't confirm can still come", async () => {
+    f.xplora.failNext = (name) => (name === "AddSilentTime" ? { status: 502, body: "<html>" } : undefined);
+    expect((await start("18:00")).text).toContain("may have gone through");
+    const stopped = await stop();
+    expect(stopped).toMatchObject({ error: true, text: expect.stringMatching(/can still come on.*ends by itself at 18:00/) });
+    expect(stopped.text).not.toMatch(/Ended|Nothing was done/);
+
+    // It isn't in the way of a new one, which says what it can't promise
+    expect((await start("17:00")).data["done"]).toMatch(/until 17:00.*never confirmed.*until 18:00/);
+    kid("Aino").silent.push({ id: "late", start: 960, end: 1080, weekRepeat: "0010000", description: "", status: "ENABLE" });
+    at(f.alarm.at!);
+    await f.temporaries.due();
+    expect(kid("Aino").silent.map((s) => s.id)).toEqual(["silent-1", "silent-2", "late"]);
+    at(f.alarm.at!);
+    await f.temporaries.due();
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect((await stop()).text).toContain("didn't put");
+  });
+
   it("says when weekly hours keep the watch in it for longer, whether it's started or stopped", async () => {
     Object.assign(kid("Aino").silent[0]!, { start: 990, end: 1200, status: "ENABLE" });
     expect((await start("17:00")).data["done"]).toMatch(/until 20:00.*ends by itself at 17:00, but/);

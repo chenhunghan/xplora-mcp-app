@@ -84,6 +84,30 @@ describe("what's added for a while", () => {
     expect(f.xplora.count("RemoveSilentTime")).toBe(0);
   });
 
+  it("tells one whose adding wasn't confirmed from another that began at the same minute", async () => {
+    f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+    await add();
+    await add();
+    f.xplora.kids[0]!.silent.reverse();
+    expect(await f.temporaries.end("kid-1", "silentTime")).toMatchObject({ ok: true, data: 2 });
+    expect(silent()).toHaveLength(2);
+  });
+
+  it("is ended or removed as before when version 0.5.0 stored it", async () => {
+    const stored = { kind: "silentTime", uid: "kid-1", start: 960, weekRepeat: "0010000", until: UNTIL, next: UNTIL + MIN, tries: 0 };
+    for (const how of ["end", "due"] as const) {
+      for (const id of [undefined, "old"]) {
+        f.storage.data.set("temporary:old", { ...stored, ...(id && { id }) });
+        silent().push({ ...now, id: "old", status: "ENABLE" });
+        if (how === "end") expect(await f.temporaries.end("kid-1", "silentTime")).toMatchObject({ ok: true, data: 1 });
+        f.clock.now = how === "end" ? START : UNTIL + MIN;
+        if (how === "due") await f.temporaries.due();
+        expect(silent()).toHaveLength(2);
+        expect(await f.temporaries.list("kid-1", "silentTime")).toEqual([]);
+      }
+    }
+  });
+
   it("ends early for one child only", async () => {
     await add();
     await f.temporaries.add("silentTime", "kid-2", now, UNTIL);
