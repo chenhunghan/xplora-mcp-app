@@ -1,5 +1,7 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it } from "vitest";
+import { localTime } from "../src/time.js";
+import { ringing } from "./emulator/family.js";
 import { connect } from "./support/client.js";
 import { family, login } from "./support/family.js";
 
@@ -166,6 +168,33 @@ describe("what reaches them", () => {
     ]);
     expect(data["notifications"][6]).not.toHaveProperty("place");
     expect((await call("xplora_notifications", { child: "Eero" })).data["notifications"]).toHaveLength(5);
+  });
+
+  it("says how far back the calls and alerts go, also when another child's fill the list", async () => {
+    const now = Math.floor(f.clock.now / 1000);
+    const at = (s: number) => localTime(s * 1000, "Europe/Helsinki");
+    const calls = (n: number) => Array.from({ length: n }, (_, i) => ringing(kid("Eero"), now - 60 * (i + 1), true));
+    const sos = f.xplora.feed.find((e) => e.type === "SOS")!;
+    const ask = async (args: object) => (f.clock.now += 31_000, (await call("xplora_notifications", { ...args })).data);
+
+    // Aino's SOS is older than the 50 newest, which are all Eero's
+    f.xplora.feed = [...calls(50), { ...sos, create: now - 7200 }];
+    expect(await ask({ child: "Aino" })).toEqual({ notifications: [], backTo: at(now - 3000), older: expect.stringMatching(/newest 50 of all watches.*isn't in this answer/) });
+    f.xplora.feed = [{ ...sos, create: now - 30 }, ...calls(9)];
+    expect(await ask({ child: "Aino" })).toMatchObject({ notifications: [{ event: "sos" }], backTo: at(now - 540), older: expect.stringContaining("newest 50") });
+    for (const args of [{ limit: 4 }, { limit: 3, child: "Eero" }]) expect(await ask(args)).toMatchObject({ backTo: at(now - 180), older: expect.stringContaining("higher limit") });
+    for (const args of [{ limit: 4 }, { limit: 3, child: "Eero" }]) expect((await ask(args))["notifications"]).toHaveLength(args.limit);
+    f.xplora.feed = [];
+    expect(await ask({})).toEqual({ notifications: [], older: "Xplora gave no calls or alerts at all, of any watch." });
+  });
+
+  it("shows an alert that can't be tied to a child whichever child is asked about", async () => {
+    Object.assign(f.xplora.feed.find((e) => e.type === "SOS")!, { sender: { id: "watch-kid-1" } });
+    for (const child of ["Aino", "Eero"]) {
+      const [sos] = (await call("xplora_notifications", { child })).data["notifications"];
+      expect(sos).toMatchObject({ event: "sos" });
+      expect(sos).not.toHaveProperty("child");
+    }
   });
 
   it("reads the watch's settings", async () => {

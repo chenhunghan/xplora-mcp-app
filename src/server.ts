@@ -46,6 +46,8 @@ const WITH_MAP = { ui: { resourceUri: MAP }, "ui/resourceUri": MAP };
 
 /** How many of a chat's newest messages can be reached */
 const KEPT = 100;
+/** The same for calls and alerts, of all watches together: whether Xplora gives more, or skips any, isn't known */
+const EVENTS = 50;
 
 const INSTRUCTIONS = `The user's kids' Xplora watches: where the kids are, their messages with the user, calls and alerts, and the watches' settings. Unofficial.
 - Say how old a position is (minutesAgo) and that wifi and cell positions are approximate. Watches report by themselves only now and then; for "right now" use xplora_locate_now, once.
@@ -268,17 +270,22 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
     "xplora_notifications",
     {
       title: "Calls and alerts",
-      description: "What happened on the watches, newest first: calls (with whom, who called, how long, answered or not: one the child didn't answer is a missed call), SOS alarms with their position, low battery, watch turned on or off, and safe zones when Xplora reports them.",
-      inputSchema: z.object({ child: ChildName.optional(), limit: z.int().min(1).max(50).default(20) }),
+      description: "What happened on the watches, newest first: calls (with whom, who called, how long, answered or not: one the child didn't answer is a missed call), SOS alarms with their position, low battery, watch turned on or off, and safe zones when Xplora reports them. Say how far back the answer goes (backTo, older): what happened before that isn't in it. An alert without child couldn't be tied to one.",
+      inputSchema: z.object({ child: ChildName.optional(), limit: z.int().min(1).max(EVENTS).default(20) }),
       annotations: READ,
     },
     ({ child, limit }) =>
       guarded(async () => {
         const [all, tz, only] = await Promise.all([kids(), timeZone(), child ? one(child) : null]);
-        // The feed is for the whole account, so a single child's share of it needs a longer page
-        const a = await ask("notifications", { uid: "", msgId: "", offset: 0, limit: only ? 50 : limit });
-        const events = read.notifications(a.data, all, tz).filter((n) => !only || n.child === only.name);
-        return ok({ notifications: events.slice(0, limit) });
+        const a = await ask("notifications", { uid: "", msgId: "", offset: 0, limit: EVENTS });
+        const events = read.notifications(a.data, all, tz);
+        // One that belongs to no known child could be an SOS of this one
+        const about = events.filter((n) => !only || !n.child || n.child === only.name);
+        const shown = about.slice(0, limit);
+        const more = shown.length < about.length;
+        const backTo = (more ? shown : events).findLast((n) => n.at)?.at;
+        const older = more ? "There are older ones: ask with a higher limit." : events.length ? `Xplora was asked for the newest ${EVENTS} of all watches together. Anything older isn't in this answer.` : "Xplora gave no calls or alerts at all, of any watch.";
+        return ok({ notifications: shown, ...(backTo && { backTo }), older });
       }),
   );
 
