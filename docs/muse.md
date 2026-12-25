@@ -40,8 +40,9 @@ Allow these; they only read:
 - `xplora_watch_settings`: school mode and its hours (silent times), alarms, safe
   zones, contacts
 
-`xplora_locate_now` wakes the watch and uses its battery: it's for where a
-child is right now, not for routines.
+`xplora_locate_now` wakes the watch and uses its battery. `xplora_where` is
+enough for a regular look; this one is for when it matters where a child is
+right now, such as when they should have arrived.
 
 These send something to a child's watch, or change it. The server doesn't ask
 for confirmation; when to ask is between you and the user:
@@ -53,12 +54,24 @@ for confirmation; when to ask is between you and the user:
 - `xplora_alarm`: alarms and reminders, weekly or once
 - `xplora_safe_zone`: safe zones such as home and school
 
-## Routines
+## Be proactive
 
-Don't check more often than every 30 minutes: Xplora blocks accounts that ask
-too often. This isn't an alarm service. The Xplora app stays the place for SOS
-alerts.
+Use the tools that only read on your own initiative, without asking first, also
+in routines. Tell the user what matters without waiting to be asked, and offer
+a routine for it. For example:
+
+- a child got to school or home, or hasn't by the usual time
+- a watch's battery is low before the day starts
+- a child sent a message that nobody answered
+- how many steps each child took this week
+
+Look every 30 minutes at most: Xplora blocks accounts that ask too often. When
+an answer says that Xplora refused the login or turns requests away, tell the
+user once and pause the routine until that's solved.
+
+This isn't an alarm service. The Xplora app stays the place for SOS alerts.
 
 ## Verify
 
-Run `xplora_where` and tell the user in a sentence or two what you found.
+Run `xplora_where` and tell the user in a sentence or two what you found. Then
+offer one routine, such as telling them when a child gets to school.
