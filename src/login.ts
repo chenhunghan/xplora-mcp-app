@@ -84,12 +84,12 @@ export async function logIn(request: Request, env: Env, data: FormData): Promise
 export async function comesBack(env: Env, loggedIn = false): Promise<string> {
   const account = accountOf(env);
   let left = await account.temporary();
-  if (loggedIn && left.length) {
-    const kids = await account.request("devices");
-    left = kids.ok ? left.filter((t) => !children(kids.data).some((c) => c.uid === t.uid)) : [];
-  }
+  if (!left.length) return "";
+  const kids = loggedIn ? await account.request("devices") : undefined;
+  if (kids?.ok) left = left.filter((t) => !children(kids.data).some((c) => c.uid === t.uid));
   if (!left.length) return "";
   const [school, alarm] = (["silentTime", "alarm"] as const).map((kind) => left.some((t) => t.kind === kind));
+  if (kids && !kids.ok) return `<p class="warn">If ${school && alarm ? "school mode or an alarm" : school ? "school mode" : "an alarm"} comes back next week, remove it in the Xplora app.</p>`;
   const what = school && alarm ? "School mode and an alarm" : school ? "School mode" : "An alarm";
   return `<p class="warn">${loggedIn ? "This login doesn't have all your watches. " : ""}${what} will come back every week. Remove ${school && alarm ? "them" : "it"} in the Xplora app.</p>`;
 }

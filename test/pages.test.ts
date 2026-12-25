@@ -349,6 +349,8 @@ describe("settings", () => {
 
       xplora.kids.shift();
       expect(await seePage(await log(), flow, "Login: done, without one of the watches")).toContain(`This login doesn't have all your watches. School mode and an alarm ${COMES_BACK}`);
+      xplora.failNext = (name) => (name === "deviceList" ? "drop" : undefined);
+      expect(await seePage(await log(), flow, "Login: done, watches unknown")).toContain("If school mode or an alarm comes back next week, remove it in the Xplora app.");
       if (extra === LOCAL) continue;
       await remove();
       clock.now += MIN;
