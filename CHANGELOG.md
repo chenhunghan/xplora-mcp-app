@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.6.0...xplora-mcp-app-v0.6.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep the saved login when Xplora's answer to a sign-in says nothing about it ([d4019ad](https://github.com/chenhunghan/xplora-mcp-app/commit/d4019ad4721a96592994be89d75dbece1c4821fe))
+* keep working when the first visitor leaves while the encryption key loads ([d4019ad](https://github.com/chenhunghan/xplora-mcp-app/commit/d4019ad4721a96592994be89d75dbece1c4821fe))
+* say that Xplora may not have an older day any more, instead of only showing no places ([d4019ad](https://github.com/chenhunghan/xplora-mcp-app/commit/d4019ad4721a96592994be89d75dbece1c4821fe))
+* say what was done when marking messages or replacing an alarm stops halfway ([d4019ad](https://github.com/chenhunghan/xplora-mcp-app/commit/d4019ad4721a96592994be89d75dbece1c4821fe))
+
 ## [0.6.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.5.0...xplora-mcp-app-v0.6.0) (2026-12-25)
 
 
