@@ -324,6 +324,63 @@ describe("settings", () => {
     expect(await account.loginInfo()).toBeNull();
   });
 
+  it("say what stays on a watch when the login that would take it off is removed or replaced", async () => {
+    const COMES_BACK = "will come back every week. Remove";
+    for (const extra of [{}, LOCAL]) {
+      const { browser, temporaries, xplora, clock } = site(undefined, extra);
+      const until = clock.now + 60 * MIN;
+      const me = browser();
+      await me.submit("/setup", extra === LOCAL ? { "new-pin": PIN, again: PIN } : { action: "pin", pin: PIN });
+      const log = async () => ((clock.now += MIN), me.submit("/setup?show=again", { action: "login", ...LOGIN }));
+      const remove = async () => [await me.open("/setup?show=remove"), await me.submit("/setup?show=remove", { action: "forget" })] as const;
+      await log();
+      for (const res of await remove()) expect(await res.text()).not.toContain(COMES_BACK);
+
+      await log();
+      await temporaries.add("silentTime", "kid-1", { start: 960, end: 1020, weekRepeat: "0010000", description: "" }, until);
+      const flow = extra === LOCAL ? "On your computer" : "Settings";
+      expect(await seePage((await remove())[0], flow, "Login: remove, with school mode on")).toContain(`School mode ${COMES_BACK} it in the Xplora app.`);
+      expect(await (await log()).text()).not.toContain(COMES_BACK);
+      await temporaries.add("alarm", "kid-1", { name: "Alarm", occurMin: 1100, start: 1100, weekRepeat: "0010000" }, until);
+      const [asked, removed] = await remove();
+      await seePage(asked, flow, "Login: remove, with school mode and an alarm");
+      const said = await seePage(removed, flow, "After removing the login, with school mode and an alarm");
+      expect([said.includes("Login removed"), said.includes(`School mode and an alarm ${COMES_BACK} them in the Xplora app.`)]).toEqual([true, true]);
+
+      xplora.kids.shift();
+      expect(await seePage(await log(), flow, "Login: done, without one of the watches")).toContain(`This login doesn't have all your watches. School mode and an alarm ${COMES_BACK}`);
+      xplora.failNext = (name) => (name === "deviceList" ? "drop" : undefined);
+      expect(await seePage(await log(), flow, "Login: done, watches unknown")).toContain("If school mode or an alarm comes back next week, remove it in the Xplora app.");
+      if (extra === LOCAL) continue;
+      await remove();
+      clock.now += MIN;
+      const tx = hidden(await (await me.open(connectAt(CLAUDE))).text(), "tx");
+      await me.submit("/authorize", { tx, pin: PIN });
+      const connected = await seePage(await me.submit("/authorize", { tx, account: EMAIL, password: PASSWORD }), "Connect", "3 Done, without one of the watches");
+      expect(connected).toContain(COMES_BACK);
+      // It would be gone before it's read
+      expect(connected).not.toContain("http-equiv");
+    }
+  });
+
+  it("still finish a login that's saved when the server restarts before it knows what stays on a watch", async () => {
+    for (const gone of ["request", "list"] as const) {
+      const { browser, account, temporaries } = site();
+      await account.saveLogin(login());
+      await temporaries.add("silentTime", "kid-1", { start: 960, end: 1020, weekRepeat: "0010000", description: "" }, Date.now() + 60 * MIN);
+      await account.forgetLogin();
+      const me = browser();
+      const tx = hidden(await (await me.open(connectAt(CLAUDE))).text(), "tx");
+      await me.submit("/authorize", { tx, pin: PIN });
+      const restarted = () => Promise.reject(new Error("restarted"));
+      if (gone === "request") account.request = restarted;
+      else temporaries.list = restarted;
+      const done = await seePage(await me.submit("/authorize", { tx, account: EMAIL, password: PASSWORD }), "Connect", `3 Done, restarted meanwhile (${gone})`);
+      expect(done).toContain(`If school mode ${gone === "request" ? "" : "or an alarm "}comes back next week, remove it in the Xplora app.`);
+      expect(done).toContain("Go back to Claude");
+    }
+  });
+
   it("change the time zone by city, and keep it when logging in again elsewhere", async () => {
     const { me, account, browser } = await opened();
     await me.submit("/setup", { action: "login", ...LOGIN });
@@ -546,6 +603,11 @@ describe("media links", () => {
   it("stop working after ten minutes", async () => {
     const old = `${ORIGIN}/media/${await sealer.seal("media", { uid: "kid-1", msgId: "m1", kind: "photo", until: Date.now() - 1 })}`;
     expect((await open(old, "")).status).toBe(410);
+  });
+
+  it("say to try again when Xplora didn't answer", async () => {
+    const res = await handleMedia(new Request(await mediaLink(sealer, ORIGIN, "kid-1", "m1", "voice")), sealer, async () => ({ ok: false, message: "Xplora didn't give a readable answer.", maybeDone: true }));
+    expect([res.status, await res.text()]).toEqual([502, "Xplora didn't give a readable answer. Try again in a few minutes."]);
   });
 
   it("can't be made from another sealed value", async () => {

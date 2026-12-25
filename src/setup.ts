@@ -10,7 +10,7 @@ import { assistantAt } from "./assistants.js";
 import { vaultOf, type Env } from "./env.js";
 import { ask, escapeHtml, field, page, pick, TICK, type PageOptions } from "./html.js";
 import { whoMadeThis } from "./landing.js";
-import { hiddenField, logIn, loginPage } from "./login.js";
+import { comesBack, hiddenField, logIn, loginPage } from "./login.js";
 import { askPin, checkPin, endPass, givePass, hasPass, noPinPage, pinConfigured, pinHelp, sameOrigin } from "./pin.js";
 import { cities, cityOf, localTime, timeZoneOf } from "./time.js";
 
@@ -23,7 +23,8 @@ type Note = string | undefined;
 const question = (o: PageOptions) => page({ referrerPolicy: "same-origin", ...(o.error && { status: 400 }), ...o });
 const link = (show: string) => `${PATH}?show=${show}`;
 const quiet = (href: string, text: string) => `<a class="quiet" href="${href}">${text}</a>`;
-const above = (note: Note) => (note ? { above: `<p class="note" role="status">${escapeHtml(note)}</p>` } : {});
+/** `warning` is trusted HTML */
+const above = (note: Note, warning = "") => (note ? { above: `<p class="note" role="status">${escapeHtml(note)}</p>${warning}` } : {});
 const action = (name: string) => hiddenField("action", name);
 
 function pinPage(env: Env, error?: string): Response {
@@ -61,13 +62,13 @@ async function assistants(env: Env): Promise<Assistant[] | null> {
   return [...found.values()];
 }
 
-async function list(env: Env, version: string, note?: Note): Promise<Response> {
+async function list(env: Env, version: string, note?: Note, warning?: string): Promise<Response> {
   const [login, connected] = await Promise.all([vaultOf(env).loginInfo(), assistants(env)]);
   // On the owner's computer there's nothing else before the first login
-  if (!login && !connected) return loginQuestion(env, above(note));
+  if (!login && !connected) return loginQuestion(env, above(note, warning));
   return question({
     title: "Settings",
-    ...above(note),
+    ...above(note, warning),
     body: `<div class="fields">${pick("Xplora login", !login ? "Not logged in yet" : login.refused ? "Not accepted any more. Log in again." : login.account, link("login"))}${connected ? pick("Assistants", connected.map((a) => a.name).join(", ") || "None yet", link("assistants")) : ""}${
       login ? pick("Time zone", `${cityOf(login.timeZone)}, now ${localTime(Date.now(), login.timeZone).slice(11, 16)}`, link("time")) : ""
     }${env.UPDATES_OFF ? pick("Updates", "Off", link("updates")) : ""}</div>
@@ -83,7 +84,7 @@ async function loginQuestion(env: Env, o: Pick<Parameters<typeof loginPage>[1], 
 async function loggedIn(env: Env): Promise<Response> {
   const connected = await assistants(env);
   const body = connected && !connected.length ? `<div class="end"><a class="go" href="/">Connect an assistant</a>` : `<p>Now you can ask your assistant:</p><p class="say">Where are the kids?</p><div class="end">`;
-  return question({ title: "You're logged in to Xplora", above: TICK, body: `${body}${quiet(PATH, "Settings")}</div>` });
+  return question({ title: "You're logged in to Xplora", above: TICK, body: `${await comesBack(env, true)}${body}${quiet(PATH, "Settings")}</div>` });
 }
 
 async function aboutLogin(env: Env): Promise<Response> {
@@ -97,10 +98,10 @@ async function aboutLogin(env: Env): Promise<Response> {
   });
 }
 
-function removeLogin(): Response {
+async function removeLogin(env: Env): Promise<Response> {
   return question({
     title: "Remove your Xplora login?",
-    body: `<p>Your assistants can't see the watches until you log in again.</p>
+    body: `<p>Your assistants can't see the watches until you log in again.</p>${await comesBack(env)}
 <form method="post">${action("forget")}<div class="end"><button class="go">Remove</button>${quiet(PATH, "Keep it")}</div></form>`,
   });
 }
@@ -180,7 +181,7 @@ function show(url: URL, env: Env, version: string): Promise<Response> | Response
     case "again":
       return loginQuestion(env);
     case "remove":
-      return removeLogin();
+      return removeLogin(env);
     case "assistants":
       return aboutAssistants(env, version);
     case "disconnect":
@@ -221,7 +222,7 @@ export async function handleSetup(request: Request, env: Env, version: string): 
     }
     case "forget":
       await vaultOf(env).forgetLogin();
-      return list(env, version, "Login removed");
+      return list(env, version, "Login removed", await comesBack(env));
     case "disconnect": {
       const name = String(data.get("app") ?? "");
       await disconnect(env, name);

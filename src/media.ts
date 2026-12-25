@@ -50,7 +50,7 @@ export async function handleMedia(request: Request, sealer: Sealer, ask: (name: 
   }
   if (link.until < Date.now()) return text("This link has expired. Ask your assistant to open the message again.", 410);
   const answer = await ask(MEDIA_OPERATIONS[link.kind], { uid: link.uid, msgId: link.msgId });
-  if (!answer.ok) return text(answer.message, 502);
+  if (!answer.ok) return text(`${answer.message}${answer.maybeDone ? " Try again in a few minutes." : ""}`, 502);
   const type = typeof answer.data === "string" ? mediaType(answer.data) : null;
   if (!type) return text("Xplora has no file for this message.", 404);
   return new Response(Buffer.from(answer.data as string, "base64"), {

@@ -42,12 +42,16 @@ export interface Tools {
 export function registerChanges(server: McpServer, { origin, account, ask, one, timeZone, removalNote }: Tools): void {
   const removedLater = (done: string) => (removalNote ? `${done} (${removalNote})` : done);
   /** Runs one change, never repeated. `check` says where to see whether it went through. */
-  const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string, check = SETTINGS): Promise<CallToolResult> => {
+  const change = async (budget: keyof typeof LIMITS, run: () => Promise<Answer>, done: string | (() => Promise<string>), check = SETTINGS): Promise<CallToolResult> => {
     const { limit, windowMs } = LIMITS[budget];
     if (!(await account.rateLimit(budget, limit, windowMs)).ok) return fail(`${limit} ${budget} in the last hour is this server's limit. Nothing was done.`);
-    const a = await run();
+    const a = await run().catch((err: unknown): Answer => {
+      if (err instanceof ToolError) throw err;
+      // The Durable Object went away, for example for an update: it may have sent it by then
+      return { ok: false, message: "This server lost track of it.", maybeDone: true };
+    });
     // Yes is true, a number, an id or the new entry, depending on the change
-    if (a.ok && (a.data || a.data === 0)) return ok({ done });
+    if (a.ok && (a.data || a.data === 0)) return ok({ done: typeof done === "string" ? done : await done() });
     if (a.ok && a.data === false) return fail("Xplora didn't accept it. Nothing was done.");
     if (a.ok) return fail(`Xplora didn't confirm it. It may have gone through: don't do it again. ${check}`);
     if (a.maybeDone) return fail(`${a.message} It may have gone through: don't do it again. ${check}`);
@@ -118,10 +122,23 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
     ({ child, action, until }) =>
       guarded(async () => {
         const [c, tz] = await Promise.all([one(child), timeZone()]);
-        const running = (await account.temporary(c.uid, "silentTime")).length;
+        const clock = (at: number) => localTime(at, tz).slice(11, 16);
+        /** By all of its silent times, and what was just added; undefined when Xplora doesn't say */
+        const schoolMode = async (...added: object[]) => {
+          const a = await account.request("silentTimes", { uid: c.uid }, true).catch(() => undefined);
+          return a?.ok && Array.isArray(a.data) ? read.schoolMode([...a.data, ...added], tz, Date.now()) : undefined;
+        };
         if (action === "stop") {
-          if (!running) throw missing(`This server didn't put ${c.name}'s watch in school mode. If it's in its weekly hours, switch those off with xplora_silent_time.`);
-          return change("changes", () => account.endTemporary(c.uid, "silentTime"), `Ended school mode on ${c.name}'s watch`);
+          const end = async (): Promise<Answer> => {
+            const a = await account.endTemporary(c.uid, "silentTime");
+            if (a.ok && a.mayCome) throw new ToolError(`School mode for now isn't on ${c.name}'s watch at the moment. But Xplora never confirmed that it was started, so it can still come on. Then it ends by itself at ${clock(a.mayCome)}, or stop it again.`);
+            return a.ok && !a.data ? { ok: false, message: `This server didn't put ${c.name}'s watch in school mode. If it's in its weekly hours, switch those off with xplora_silent_time.` } : a;
+          };
+          return change("changes", end, async () => {
+            const { activeNow, until: later } = (await schoolMode()) ?? {};
+            if (activeNow) return `Ended what was started for now, but ${c.name}'s watch is still in school mode${later ? ` until ${later}` : ""} by its other silent times. xplora_silent_time switches those off.`;
+            return activeNow === false ? `Ended school mode on ${c.name}'s watch` : `Ended what was started for now on ${c.name}'s watch. Whether another silent time is on couldn't be checked.`;
+          });
         }
         if (!until) throw missing("Starting it needs until.");
         const now = Date.now();
@@ -130,14 +147,26 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
         const end = later > now ? later : moment(dayAfter(today), until, tz);
         if (end - now > LONGEST_MS) throw missing(`${until} is more than 12 hours away. For regular hours use xplora_silent_time.`);
         if (end - now < 2 * 60_000) throw missing(`${until} is less than two minutes away.`);
-        const start = read.minutes(localTime(now, tz).slice(11, 16));
+        const start = read.minutes(clock(now));
+        const silent = { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" };
+        let mayCome = 0;
         const add = async (): Promise<Answer> => {
-          // A new end replaces the old one
-          const ended = running ? await account.endTemporary(c.uid, "silentTime") : undefined;
-          if (ended && !ended.ok) return ended;
-          return account.addTemporary("silentTime", c.uid, { start, end: read.minutes(until), weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(today)]!]), description: "" }, end);
+          const a = await account.replaceTemporary("silentTime", c.uid, silent, end);
+          mayCome = a.mayCome ?? 0;
+          if (!a.ok && a.ended === undefined) {
+            if (a.maybeDone) throw new ToolError(`${a.message} The school mode that was on may have ended, and no new one was started. ${SETTINGS}`);
+            return { ...a, message: `${a.message} An earlier school mode couldn't be ended, so no new one was started.` };
+          }
+          if (!a.ended || (a.ok && a.data)) return a;
+          const [why, maybe] = a.ok ? (a.data === false ? ["Xplora didn't accept it.", false] : ["Xplora didn't confirm it.", true]) : [a.message, a.maybeDone];
+          throw new ToolError(`${why} The school mode that was on has ended${maybe ? `. The new one may have started: don't do it again. ${SETTINGS}` : ", and no new one was started."}`);
         };
-        return change("changes", add, removedLater(`${c.name}'s watch is in school mode until ${until}, once it has heard about it from Xplora. It ends by itself.`));
+        return change("changes", add, async () => {
+          const { activeNow, until: later } = (await schoolMode({ ...silent, status: "ENABLE" })) ?? {};
+          if (Date.now() >= end && !activeNow) return `${c.name}'s watch was put in school mode until ${until}, which is over by now. This server takes it off.`;
+          const itself = later === until ? "It ends by itself." : `What was started now ends by itself at ${until}, but ${later ? "other silent times go on" : "other silent times may go on"} after that.`;
+          return removedLater(`${c.name}'s watch is in school mode until ${later ?? `at least ${until}`}, once it has heard about it from Xplora. ${itself}${mayCome > end ? ` An earlier start that Xplora never confirmed could still keep it silent until ${clock(mayCome)}.` : ""}`);
+        });
       }),
   );
 
@@ -193,8 +222,9 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
           const now = Date.now();
           let day = localDay(now, tz);
           while (moment(day, at, tz) <= now || (days && read.WEEKDAYS[weekday(day)] !== days[0])) day = dayAfter(day);
-          const add = () => account.addTemporary("alarm", c.uid, { ...rest, weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(day)]!]) }, moment(day, at, tz) + RING_MS);
-          return change("changes", add, removedLater(`Added for ${c.name}: ${at} on ${day}, once`));
+          const rings = moment(day, at, tz);
+          const add = () => account.addTemporary("alarm", c.uid, { ...rest, weekRepeat: read.weekRepeat([read.WEEKDAYS[weekday(day)]!]) }, rings + RING_MS);
+          return change("changes", add, async () => (Date.now() < rings ? removedLater(`Added for ${c.name}: ${at} on ${day}, once`) : `Added for ${c.name}: ${at} on ${day}, once. But Xplora took so long that this had passed by then, so it may not have rung. It's removed by itself.`));
         }
         const current = read.alarms((await ask("alarms", { uid: c.uid }, true)).data).find((a) => a.id === id);
         if (!id || !current) throw missing(`${c.name}'s watch has no alarm with that id. Get the ids from xplora_watch_settings.`);

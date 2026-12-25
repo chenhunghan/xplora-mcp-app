@@ -50,12 +50,14 @@ function provider() {
 
 export function site(clock: { now: number } = { now: Date.now() }, extra: Partial<Env> = {}) {
   const f = family(clock);
-  const { account, vault } = f;
+  const { account, vault, temporaries } = f;
   const owner = {
     loginInfo: () => account.loginInfo(),
     saveLogin: (...a: Parameters<typeof account.saveLogin>) => account.saveLogin(...a),
     forgetLogin: () => account.forgetLogin(),
     setTimeZone: (zone: string) => account.setTimeZone(zone),
+    request: (...a: Parameters<typeof account.request>) => account.request(...a),
+    temporary: (...a: Parameters<typeof temporaries.list>) => temporaries.list(...a),
     rateLimit: (...a: Parameters<typeof vault.rateLimit>) => vault.rateLimit(...a),
     pinAttempt: (...a: Parameters<typeof vault.pinAttempt>) => vault.pinAttempt(...a),
     pinCorrect: (...a: Parameters<typeof vault.pinCorrect>) => vault.pinCorrect(...a),

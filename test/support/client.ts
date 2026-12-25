@@ -14,6 +14,7 @@ export async function connect(f: ReturnType<typeof family>, origin: string) {
       loginInfo: () => f.account.loginInfo(),
       rateLimit: (...a) => f.vault.rateLimit(...a),
       addTemporary: (...a) => f.temporaries.add(...a),
+      replaceTemporary: (...a) => f.temporaries.replace(...a),
       endTemporary: (...a) => f.temporaries.end(...a),
       temporary: (...a) => f.temporaries.list(...a),
     },

@@ -137,16 +137,19 @@ export class XploraApi {
       body = (await res.json()) as typeof body;
     } catch (err) {
       if (err instanceof XploraError) throw err;
-      throw new XploraError("unreachable", "Xplora didn't give a readable answer. Try again in a few minutes.", true);
+      throw new XploraError("unreachable", "Xplora didn't give a readable answer.", true);
     }
     const codes = (body.errors ?? []).map((e) => e.code ?? "");
     if (codes.includes(AUTH_REFUSED)) throw new XploraError("auth", "Xplora refused the sign-in.");
     const data = body.data ?? {};
     if (codes.length && !Object.values(data).some((v) => v != null)) {
       const code = codes[0] ?? "";
-      throw new XploraError("refused", EXPLAINED[code] ?? `Xplora refused the request${code && ` (${code})`}.`, false, code);
+      // Its own failure can come after it did something, unlike a refusal
+      const failed = res.status >= 500;
+      const why = `Xplora ${failed ? "failed at" : "refused"} the request${code && ` (${code})`}.`;
+      throw new XploraError("refused", failed ? why : (EXPLAINED[code] ?? why), failed, code);
     }
-    if (!res.ok) throw new XploraError("unreachable", `Xplora answered with an error (HTTP ${res.status}). Try again in a few minutes.`, true);
+    if (!res.ok) throw new XploraError("unreachable", `Xplora answered with an error (HTTP ${res.status}).`, true);
     return data;
   }
 }

@@ -59,6 +59,9 @@ export class XploraAccount {
   private answers = new Map<string, { at: number; answer: Promise<Sent> }>();
   /** Counts saved and removed logins, so a sign-in that started before one isn't kept after it */
   private epoch = 0;
+  /** Login forms and removals are numbered: a form's login isn't kept once something later took effect */
+  private asked = 0;
+  private inEffect = 0;
 
   constructor(
     private storage: VaultStorage,
@@ -72,7 +75,7 @@ export class XploraAccount {
   saveLogin(login: Login): Promise<Saved> {
     const same = JSON.stringify(login);
     if (this.saving?.login === same && this.now() < this.saving.until) return this.saving.saved;
-    const saving = { login: same, saved: this.signInAndSave(login), until: Infinity };
+    const saving = { login: same, saved: this.signInAndSave(login, ++this.asked), until: Infinity };
     this.saving = saving;
     saving.saved.then(
       // Without an answer from Xplora, trying again can help
@@ -82,7 +85,7 @@ export class XploraAccount {
     return saving.saved;
   }
 
-  private async signInAndSave(login: Login): Promise<Saved> {
+  private async signInAndSave(login: Login, turn: number): Promise<Saved> {
     const room = await this.vault.rateLimit("sign-in", SIGN_INS.limit, SIGN_INS.windowMs);
     if (!room.ok) return { ok: false, message: "That's enough tries for today, or Xplora may block you. Try again tomorrow." };
     let session: Session;
@@ -93,6 +96,8 @@ export class XploraAccount {
     }
     const stored: StoredLogin = { login, savedAt: this.now(), refused: false };
     const [sealedLogin, sealedSession] = await Promise.all([this.sealer.seal("login", stored), this.sealer.seal("session", session)]);
+    if (turn < this.inEffect) return { ok: false, message: "This login wasn't saved, because it was changed or removed in the meantime." };
+    this.inEffect = turn;
     this.forgetInMemory();
     this.session = session;
     await Promise.all([this.storage.put("login", sealedLogin), this.storage.put("session", sealedSession)]);
@@ -120,6 +125,7 @@ export class XploraAccount {
   }
 
   async forgetLogin(): Promise<void> {
+    this.inEffect = ++this.asked;
     this.forgetInMemory();
     this.saving = null;
     await Promise.all([this.storage.delete("login"), this.storage.delete("session"), this.storage.delete("time-zone")]);
@@ -211,10 +217,11 @@ export class XploraAccount {
   }
 
   private signIn(): Promise<Session> {
-    this.signingIn ??= this.freshSession().finally(() => {
-      this.signingIn = null;
+    if (this.signingIn) return this.signingIn;
+    const mine: Promise<Session> = this.freshSession().finally(() => {
+      if (this.signingIn === mine) this.signingIn = null;
     });
-    return this.signingIn;
+    return (this.signingIn = mine);
   }
 
   private async freshSession(): Promise<Session> {
@@ -261,6 +268,8 @@ export class XploraAccount {
   private forgetInMemory(): void {
     this.epoch += 1;
     this.session = null;
+    // Whoever waits for it asked before; the next one starts from what's saved now
+    this.signingIn = null;
     this.answers.clear();
   }
 }

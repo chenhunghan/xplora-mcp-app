@@ -60,6 +60,7 @@ details.quiet p { margin: 0 0 10px; text-align: left; font-size: 1rem; }
 .error { margin: 14px 0 0; color: var(--bad); font-weight: 600; }
 .note { align-self: flex-start; margin: 0 0 14px; padding: 4px 12px; border-radius: 99px; background: var(--note); color: var(--on-note); font-size: 0.9375rem; font-weight: 600; }
 .warn { margin-top: 16px; padding: 12px 16px; border-radius: 16px; background: var(--note); color: var(--on-note); }
+.warn + h1 { margin-top: 20px; }
 .say { margin-top: 14px; padding: 14px 16px; border-radius: 18px 18px 18px 5px; background: var(--field); color: var(--fg); font-size: 1.125rem; user-select: all; }
 .tick { width: 60px; height: 60px; margin: 8px 0 22px; border-radius: 50%; background: var(--main); display: grid; place-items: center; }
 .tick::after { content: ""; width: 13px; height: 25px; border: solid var(--on-main); border-width: 0 5px 5px 0; transform: translateY(-4px) rotate(45deg); }

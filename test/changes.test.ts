@@ -38,6 +38,42 @@ describe("school mode for now", () => {
     expect(kid("Aino").silent).toHaveLength(2);
   });
 
+  /** Xplora refuses to take it off for as long as the server tries */
+  const leftBehind = async () => {
+    f.xplora.down = (name) => name === "RemoveSilentTime";
+    while (f.alarm.at) {
+      at(f.alarm.at);
+      delete f.alarm.at;
+      await f.temporaries.due();
+    }
+  };
+
+  it("is shown as left behind when it couldn't be ended, also when its start wasn't confirmed", async () => {
+    for (const lost of [false, true]) {
+      if (lost) f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+      expect((await start("17:30")).error).toBe(lost);
+      await leftBehind();
+      const left = (await settings("Aino"))["silentTimes"][2];
+      expect(left).toMatchObject({ from: "16:00", to: "17:30", couldNotBeRemoved: true });
+      expect(left).not.toHaveProperty("removedByItself");
+      f.xplora.down = () => false;
+      await call("xplora_school_mode_now", { child: "Aino", action: "stop" });
+      at(START);
+    }
+  });
+
+  it("ends what was left behind a week ago before a new one starts, or doesn't start it", async () => {
+    await start("18:00");
+    await leftBehind();
+    at(START + 7 * 24 * HOUR + HOUR / 6);
+    const { error, text } = await start("17:00");
+    expect([error, text]).toEqual([true, expect.stringContaining("no new one was started")]);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1080]);
+    f.xplora.down = () => false;
+    expect((await start("17:00")).data["done"]).toMatch(/until 17:00.*It ends by itself\.$/);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1020]);
+  });
+
   it("goes past midnight, but not further than 12 hours", async () => {
     at(START + 6 * HOUR);
     expect((await start("07:00")).error).toBe(false);
@@ -54,6 +90,132 @@ describe("school mode for now", () => {
     expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data["done"]).toContain("Ended");
     expect(kid("Aino").silent).toHaveLength(2);
     expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).text).toContain("didn't put");
+  });
+
+  const stop = () => call("xplora_school_mode_now", { child: "Aino", action: "stop" });
+  /** Holds the requests that add one, until all are let go */
+  const slowToStart = () => {
+    const letGo: (() => void)[] = [];
+    f.xplora.hold = (name, what) => (name === "AddSilentTime" && what === "request" ? new Promise((go) => letGo.push(go)) : undefined);
+    return { letGo, asked: () => vi.waitFor(() => expect(letGo).toHaveLength(1)) };
+  };
+
+  it("stops what's still being started, also when the start's own answer is lost", async () => {
+    for (const lost of [false, true]) {
+      const { letGo, asked } = slowToStart();
+      const starting = start("17:30");
+      await asked();
+      const stopping = stop();
+      await new Promise((r) => setTimeout(r, 20));
+      if (lost) f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+      letGo[0]!();
+      expect((await starting).error).toBe(lost);
+      expect((await stopping).data["done"]).toBe("Ended school mode on Aino's watch");
+      expect(kid("Aino").silent).toHaveLength(2);
+      expect(f.alarm.at).toBeUndefined();
+    }
+  });
+
+  it("counts the end that was said last, when the first start is still at work", async () => {
+    const { letGo, asked } = slowToStart();
+    const both = [start("18:00"), start("17:00")];
+    await asked();
+    f.xplora.hold = () => undefined;
+    letGo[0]!();
+    expect((await Promise.all(both)).map((r) => r.error)).toEqual([false, false]);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1020]);
+  });
+
+  it("isn't said to be on when its end passed while Xplora took its time", async () => {
+    // Behind another child's
+    let { letGo, asked } = slowToStart();
+    const waits = [call("xplora_school_mode_now", { child: "Eero", action: "start", until: "17:00" })];
+    await asked();
+    waits.push(start("16:03"), call("xplora_alarm", { child: "Aino", action: "add", at: "16:04", once: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    f.xplora.hold = () => undefined;
+    at(START + 5 * 60_000);
+    letGo[0]!();
+    const [, late, alarm] = await Promise.all(waits);
+    expect([late!.error, late!.text]).toEqual([true, expect.stringMatching(/over by now.*Nothing was done\.$/)]);
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect(alarm!.data["done"]).toMatch(/passed by then/);
+
+    // Its own request
+    ({ letGo, asked } = slowToStart());
+    const own = start("16:10");
+    await asked();
+    at(START + 11 * 60_000);
+    letGo[0]!();
+    expect((await own).data["done"]).toMatch(/until 16:10, which is over by now/);
+  });
+
+  it("never says it's ended while a start that Xplora didn't confirm can still come", async () => {
+    f.xplora.failNext = (name) => (name === "AddSilentTime" ? { status: 502, body: "<html>" } : undefined);
+    expect((await start("18:00")).text).toContain("may have gone through");
+    const stopped = await stop();
+    expect(stopped).toMatchObject({ error: true, text: expect.stringMatching(/can still come on.*ends by itself at 18:00/) });
+    expect(stopped.text).not.toMatch(/Ended|Nothing was done/);
+
+    // It isn't in the way of a new one, which says what it can't promise
+    expect((await start("17:00")).data["done"]).toMatch(/until 17:00.*never confirmed.*until 18:00/);
+    kid("Aino").silent.push({ id: "late", start: 960, end: 1080, weekRepeat: "0010000", description: "", status: "ENABLE" });
+    at(f.alarm.at!);
+    await f.temporaries.due();
+    expect(kid("Aino").silent.map((s) => s.id)).toEqual(["silent-1", "silent-2", "late"]);
+    at(f.alarm.at!);
+    await f.temporaries.due();
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect((await stop()).text).toContain("didn't put");
+  });
+
+  const REFUSED = { status: 200, body: '{"errors":[{"code":"E200011","message":"failed."}]}' };
+  const NO = { status: 200, body: '{"data":{"addSilentTime":false}}' };
+  const LOST = { status: 502, body: "<html>" };
+  it.each([
+    [true, "AddSilentTime", REFUSED, /E200011.*has ended, and no new one was started\.$/],
+    [true, "AddSilentTime", NO, /didn't accept it\. .*has ended, and no new one was started\.$/],
+    [true, "AddSilentTime", LOST, /has ended.*new one may have started: don't do it again.*xplora_watch_settings/],
+    [true, "RemoveSilentTime", LOST, /may have ended, and no new one was started.*xplora_watch_settings/],
+    [true, "RemoveSilentTime", REFUSED, /couldn't be ended, so no new one was started\. Nothing was done\.$/],
+    [true, "SlientTimes", LOST, /couldn't be ended, so no new one was started\. Nothing was done\.$/],
+    [false, "AddSilentTime", REFUSED, /Nothing was done\.$/],
+    [false, "AddSilentTime", LOST, /may have gone through: don't do it again/],
+    // An error of the server's own, though it has a code
+    [false, "AddSilentTime", { ...REFUSED, status: 500 }, /may have gone through: don't do it again/],
+  ])("says how things stand when a new end isn't taken (one is on: %s, %s fails, %#)", async (on, name, answer, said) => {
+    if (on) await start("17:00");
+    f.xplora.failNext = (n) => (n === name ? answer : undefined);
+    const { error, text } = await start("18:00");
+    expect([error, text]).toEqual([true, expect.stringMatching(said)]);
+    expect(text).not.toMatch(/again in a few minutes.*don't do it again/);
+    // Never on for longer than was asked, and never in two ways
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual(on && name !== "AddSilentTime" ? [1020] : []);
+  });
+
+  it("says when weekly hours keep the watch in it for longer, whether it's started or stopped", async () => {
+    Object.assign(kid("Aino").silent[0]!, { start: 990, end: 1200, status: "ENABLE" });
+    expect((await start("17:00")).data["done"]).toMatch(/until 20:00.*ends by itself at 17:00, but/);
+    at(START + HOUR / 2);
+    const { done } = (await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data;
+    expect(done).toMatch(/still in school mode until 20:00.*xplora_silent_time/);
+    expect(kid("Aino").silent).toHaveLength(2);
+    expect((await call("xplora_where", { child: "Aino" })).data["children"][0].schoolMode).toMatchObject({ activeNow: true, until: "20:00" });
+  });
+
+  it("doesn't promise an end it couldn't check, and still counts as done", async () => {
+    for (const lost of [() => Promise.reject(new Error("restarted")), async () => ({ ok: false as const, message: "Xplora didn't answer." })]) {
+      const real = f.account.request.bind(f.account);
+      let added = false;
+      f.account.request = async (...a) => {
+        if (added && a[0] === "silentTimes") return lost();
+        added ||= a[0] === "addSilentTime";
+        return real(...a);
+      };
+      expect(await start("17:00")).toMatchObject({ error: false, text: expect.stringContaining("until at least 17:00") });
+      f.account.request = real;
+      expect((await call("xplora_school_mode_now", { child: "Aino", action: "stop" })).data["done"]).toBe("Ended school mode on Aino's watch");
+    }
   });
 
   it("doesn't start a second one when the first can't be ended", async () => {
