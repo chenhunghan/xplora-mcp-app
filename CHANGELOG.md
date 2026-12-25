@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.5.0...xplora-mcp-app-v0.6.0) (2026-12-25)
+
+
+### Features
+
+* assistants may use this in routines, and are told to be proactive ([#17](https://github.com/chenhunghan/xplora-mcp-app/issues/17)) ([5965680](https://github.com/chenhunghan/xplora-mcp-app/commit/596568013ae4a77e88698bf5529185c97f6cb2d2))
+
+
+### Bug Fixes
+
+* end school mode for sure or say so, never leave out an SOS, and keep a removed login removed ([#15](https://github.com/chenhunghan/xplora-mcp-app/issues/15)) ([b030b9b](https://github.com/chenhunghan/xplora-mcp-app/commit/b030b9bbb0ba6b101bb397f137fa304166a0ac7e))
+* keep a removed login removed, and answer nothing through the old one ([b030b9b](https://github.com/chenhunghan/xplora-mcp-app/commit/b030b9bbb0ba6b101bb397f137fa304166a0ac7e))
+* never invite another try of a message or change that may have gone through ([b030b9b](https://github.com/chenhunghan/xplora-mcp-app/commit/b030b9bbb0ba6b101bb397f137fa304166a0ac7e))
+* say how far back calls and alerts go, and never leave out an SOS that can't be tied to a child ([b030b9b](https://github.com/chenhunghan/xplora-mcp-app/commit/b030b9bbb0ba6b101bb397f137fa304166a0ac7e))
+* work again right after the encryption key couldn't be loaded once ([b030b9b](https://github.com/chenhunghan/xplora-mcp-app/commit/b030b9bbb0ba6b101bb397f137fa304166a0ac7e))
+
 ## [0.5.0](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.4.1...xplora-mcp-app-v0.5.0) (2026-12-23)
 
 
