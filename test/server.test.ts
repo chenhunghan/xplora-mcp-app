@@ -196,6 +196,12 @@ describe("what reaches them", () => {
     for (const args of [{ limit: 4 }, { limit: 3, child: "Eero" }]) expect((await ask(args))["notifications"]).toHaveLength(args.limit);
     f.xplora.feed = [];
     expect(await ask({})).toEqual({ notifications: [], older: "Xplora gave no calls or alerts at all, of any watch." });
+    // No list is no empty one: there may have been an SOS
+    for (const nothing of ["null", '{"list":null}', "{}"]) {
+      f.clock.now += 60_000;
+      f.xplora.failNext = (name) => (name === "notifications" ? { status: 200, body: `{"data":{"notifications":${nothing}}}` } : undefined);
+      expect(await call("xplora_notifications")).toMatchObject({ error: true, text: expect.stringContaining("isn't known") });
+    }
   });
 
   it("shows an alert that can't be tied to a child whichever child is asked about", async () => {

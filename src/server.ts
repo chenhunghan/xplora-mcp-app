@@ -282,6 +282,7 @@ export function createServer({ origin, version, account, sealer, removalNote, sl
       guarded(async () => {
         const [all, tz, only] = await Promise.all([kids(), timeZone(), child ? one(child) : null]);
         const a = await ask("notifications", { uid: "", msgId: "", offset: 0, limit: EVENTS });
+        if (!Array.isArray((a.data as { list?: unknown } | null)?.list)) throw new ToolError("Xplora didn't give its list of calls and alerts. Whether there was one, such as an SOS, isn't known. Try again in a few minutes, or look in the Xplora app.");
         const events = read.notifications(a.data, all, tz);
         // One that belongs to no known child could be an SOS of this one
         const about = events.filter((n) => !only || !n.child || n.child === only.name);
