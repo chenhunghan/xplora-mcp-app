@@ -116,6 +116,25 @@ describe("what's added for a while", () => {
     expect(f.alarm.at).toBeUndefined();
   });
 
+  it("isn't taken for gone by what another login, or this one a moment ago, had", async () => {
+    await add();
+    const real = f.account.request.bind(f.account);
+    f.account.request = async (...a) => (a[0] === "silentTimes" ? { ok: true, data: [], userId: "somebody else" } : real(...a));
+    await wake();
+    expect(await f.temporaries.list()).toHaveLength(1);
+
+    f.account.request = real;
+    f.clock.now = f.alarm.at!;
+    await f.account.request("devices");
+    const [aino] = f.xplora.kids.splice(0, 1);
+    await f.temporaries.due();
+    expect(await f.temporaries.list()).toHaveLength(1);
+    f.xplora.kids.unshift(aino!);
+    await wake();
+    expect(silent()).toHaveLength(2);
+    expect(f.alarm.at).toBeUndefined();
+  });
+
   it("isn't forgotten when it's given up, and tried again with the next one", async () => {
     await add();
     f.xplora.down = (name) => name === "RemoveSilentTime";

@@ -153,7 +153,10 @@ export function registerChanges(server: McpServer, { origin, account, ask, one, 
         const add = async (): Promise<Answer> => {
           const a = await account.replaceTemporary("silentTime", c.uid, silent, end);
           mayCome = a.mayCome ?? 0;
-          if (!a.ok && a.maybeDone && a.ended === undefined) throw new ToolError(`${a.message} The school mode that was on may have ended, and no new one was started. ${SETTINGS}`);
+          if (!a.ok && a.ended === undefined) {
+            if (a.maybeDone) throw new ToolError(`${a.message} The school mode that was on may have ended, and no new one was started. ${SETTINGS}`);
+            return { ...a, message: `${a.message} An earlier school mode couldn't be ended, so no new one was started.` };
+          }
           if (!a.ended || (a.ok && a.data)) return a;
           const [why, maybe] = a.ok ? (a.data === false ? ["Xplora didn't accept it.", false] : ["Xplora didn't confirm it.", true]) : [a.message, a.maybeDone];
           throw new ToolError(`${why} The school mode that was on has ended${maybe ? `. The new one may have started: don't do it again. ${SETTINGS}` : ", and no new one was started."}`);

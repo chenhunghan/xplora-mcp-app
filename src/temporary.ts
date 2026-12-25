@@ -74,13 +74,15 @@ export class Temporaries {
   }
 
   /**
-   * Ends a child's that are on, then adds this one: if only the first works,
-   * the watch can be used, and isn't silent for longer than was asked. The other
-   * way round also needs Xplora to take two that overlap, which was never seen.
+   * Ends a child's, then adds this one: if only the first works, the watch can
+   * be used, and isn't silent for longer than was asked. The other way round
+   * also needs Xplora to take two that overlap, which was never seen. One that
+   * can't be ended is in the way, also when it's over: it comes back every week,
+   * and the new one might stay on the watch just the same.
    */
   replace(kind: TemporaryKind, uid: string, variables: Record<string, unknown>, until: number): Promise<Ended> {
     return this.alone(async () => {
-      const before = await this.endNow(uid, kind, (t) => t.until > this.now());
+      const before = await this.endNow(uid, kind);
       if (!before.ok) return before;
       return { ...(await this.addNow(kind, uid, variables, until)), ended: Number(before.data), ...(before.mayCome && { mayCome: before.mayCome }) };
     });
@@ -108,12 +110,12 @@ export class Temporaries {
     return this.alone(() => this.endNow(uid, kind));
   }
 
-  private async endNow(uid: string, kind: TemporaryKind, which: (t: Temporary) => boolean = () => true): Promise<Ended> {
+  private async endNow(uid: string, kind: TemporaryKind): Promise<Ended> {
     let removed = 0;
     let mayCome: number | undefined;
     let failed: Extract<Answer, { ok: false }> | undefined;
     for (const [key, t] of await this.all()) {
-      if (t.uid !== uid || t.kind !== kind || !which(t)) continue;
+      if (t.uid !== uid || t.kind !== kind) continue;
       const a = await this.remove(key, t);
       if (!a.ok) failed = { ...a, maybeDone: a.maybeDone || failed?.maybeDone };
       else if (a.data) removed += 1;
@@ -165,13 +167,19 @@ export class Temporaries {
     const found = (now.data as Record<string, unknown>[]).find((x) => (t.id ? String(x["id"]) === t.id : !known.has(String(x["id"])) && Number(x[start]) === t.start && x["weekRepeat"] === t.weekRepeat));
     if (!found && !t.id && t.until > this.now()) return { ok: true, data: 0, userId: now.userId };
     if (found) {
+      if (!t.id) {
+        // From now on it's this one, for the settings too
+        t.id = String(found["id"]);
+        await this.storage.put(key, t);
+      }
       const a = await this.request(remove, { [id]: found["id"] });
       if (!a.ok) return a;
       if (!a.data && a.data !== 0) return { ok: false, message: "Xplora didn't confirm it.", maybeDone: true };
     } else {
       // For a child that this login doesn't have, Xplora's list is empty too
-      const kids = await this.request("devices", {});
+      const kids = await this.request("devices", {}, true);
       if (!kids.ok) return { ...kids, maybeDone: false };
+      if (kids.userId !== now.userId) return { ok: false, message: "The Xplora login changed in the middle of it." };
       if (!children(kids.data).some((c) => c.uid === t.uid)) return { ok: false, message: "This login doesn't have that watch.", needsSetup: true };
     }
     await this.storage.delete(key);

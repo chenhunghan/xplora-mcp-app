@@ -38,17 +38,40 @@ describe("school mode for now", () => {
     expect(kid("Aino").silent).toHaveLength(2);
   });
 
-  it("is shown as left behind when it couldn't be ended", async () => {
-    await start("17:30");
+  /** Xplora refuses to take it off for as long as the server tries */
+  const leftBehind = async () => {
     f.xplora.down = (name) => name === "RemoveSilentTime";
     while (f.alarm.at) {
       at(f.alarm.at);
       delete f.alarm.at;
       await f.temporaries.due();
     }
-    const left = (await settings("Aino"))["silentTimes"][2];
-    expect(left).toMatchObject({ from: "16:00", to: "17:30", couldNotBeRemoved: true });
-    expect(left).not.toHaveProperty("removedByItself");
+  };
+
+  it("is shown as left behind when it couldn't be ended, also when its start wasn't confirmed", async () => {
+    for (const lost of [false, true]) {
+      if (lost) f.xplora.failNext = (name) => (name === "AddSilentTime" ? "drop" : undefined);
+      expect((await start("17:30")).error).toBe(lost);
+      await leftBehind();
+      const left = (await settings("Aino"))["silentTimes"][2];
+      expect(left).toMatchObject({ from: "16:00", to: "17:30", couldNotBeRemoved: true });
+      expect(left).not.toHaveProperty("removedByItself");
+      f.xplora.down = () => false;
+      await call("xplora_school_mode_now", { child: "Aino", action: "stop" });
+      at(START);
+    }
+  });
+
+  it("ends what was left behind a week ago before a new one starts, or doesn't start it", async () => {
+    await start("18:00");
+    await leftBehind();
+    at(START + 7 * 24 * HOUR + HOUR / 6);
+    const { error, text } = await start("17:00");
+    expect([error, text]).toEqual([true, expect.stringContaining("no new one was started")]);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1080]);
+    f.xplora.down = () => false;
+    expect((await start("17:00")).data["done"]).toMatch(/until 17:00.*It ends by itself\.$/);
+    expect(kid("Aino").silent.slice(2).map((s) => s.end)).toEqual([1020]);
   });
 
   it("goes past midnight, but not further than 12 hours", async () => {
@@ -130,8 +153,8 @@ describe("school mode for now", () => {
     [true, "AddSilentTime", NO, /didn't accept it\. .*has ended, and no new one was started\.$/],
     [true, "AddSilentTime", LOST, /has ended.*new one may have started: don't do it again.*xplora_watch_settings/],
     [true, "RemoveSilentTime", LOST, /may have ended, and no new one was started.*xplora_watch_settings/],
-    [true, "RemoveSilentTime", REFUSED, /Nothing was done\.$/],
-    [true, "SlientTimes", LOST, /Nothing was done\.$/],
+    [true, "RemoveSilentTime", REFUSED, /couldn't be ended, so no new one was started\. Nothing was done\.$/],
+    [true, "SlientTimes", LOST, /couldn't be ended, so no new one was started\. Nothing was done\.$/],
     [false, "AddSilentTime", REFUSED, /Nothing was done\.$/],
     [false, "AddSilentTime", LOST, /may have gone through: don't do it again/],
   ])("says how things stand when a new end isn't taken (one is on: %s, %s fails, %#)", async (on, name, answer, said) => {
