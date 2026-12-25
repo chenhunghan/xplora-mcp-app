@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { XploraEmulator } from "./emulator/xplora.js";
 import { family, login } from "./support/family.js";
 
 const HOUR = 3_600_000;
@@ -125,6 +126,48 @@ describe("signing in to Xplora", () => {
     await slow;
     expect(await account.request("devices", {}, true)).toMatchObject({ ok: false, needsSetup: true });
     expect([...storage.data.keys()].filter((k) => k === "login" || k === "session" || k === "time-zone")).toEqual([]);
+  });
+
+  /** Holds each sign-in until it's let go, by its place in the row */
+  const slowSignIns = (xplora: XploraEmulator) => {
+    const letGo: (() => void)[] = [];
+    xplora.hold = (name, what) => (name === "signInWithEmailOrPhone" && what === "request" ? new Promise((go) => letGo.push(go)) : undefined);
+    return { letGo, asked: (n: number) => vi.waitFor(() => expect(letGo).toHaveLength(n)) };
+  };
+
+  it("isn't saved by a form that was still at work when the login was removed", async () => {
+    const { xplora, account, clock, storage } = await signedIn();
+    clock.now += DAY;
+    const { letGo, asked } = slowSignIns(xplora);
+    const form = account.saveLogin(login());
+    await asked(1);
+    await account.forgetLogin();
+    letGo[0]!();
+    expect(await form).toMatchObject({ ok: false, message: expect.stringContaining("wasn't saved") });
+    expect(await account.loginInfo()).toBeNull();
+    expect([storage.data.has("login"), storage.data.has("session")]).toEqual([false, false]);
+  });
+
+  it("keeps the last of two forms, whichever Xplora answers first, but not one that was refused", async () => {
+    const { account, xplora } = family();
+    const { letGo, asked } = slowSignIns(xplora);
+    const inTokyo = { ...login(), timeZone: "Asia/Tokyo" };
+    const forms = [account.saveLogin(login()), account.saveLogin(inTokyo)];
+    await asked(2);
+    letGo[1]!();
+    expect(await forms[1]).toEqual({ ok: true });
+    letGo[0]!();
+    expect(await forms[0]).toMatchObject({ ok: false });
+    expect(await account.loginInfo()).toMatchObject({ timeZone: "Asia/Tokyo" });
+
+    const right = account.saveLogin(login());
+    const wrong = account.saveLogin(login("wrong"));
+    await asked(4);
+    letGo[3]!();
+    expect(await wrong).toMatchObject({ ok: false, field: "password" });
+    letGo[2]!();
+    expect(await right).toEqual({ ok: true });
+    expect(xplora.signIns).toBe(4);
   });
 
   it("stores nothing readable", async () => {

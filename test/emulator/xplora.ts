@@ -45,6 +45,8 @@ export class XploraEmulator {
   tokenLifeMs = 35 * DAY_MS;
   /** How long it takes to answer */
   answerMs = 0;
+  /** Holds a request before it's carried out, or its answer on the way back */
+  hold: (name: string, what: "request" | "answer") => Promise<void> | undefined = () => undefined;
   signIns = 0;
   /** Every operation asked for, in order */
   asked: { name: string; variables: Record<string, any> }[] = [];
@@ -93,7 +95,10 @@ export class XploraEmulator {
 
   fetcher = async (_url: string, init: RequestInit): Promise<Response> => {
     if (this.answerMs) await new Promise((r) => setTimeout(r, this.answerMs));
+    const { operationName } = JSON.parse(String(init.body)) as { operationName: string };
+    await this.hold(operationName, "request");
     const r = this.handle(new Headers(init.headers), String(init.body));
+    await this.hold(operationName, "answer");
     if (r === "drop") throw new TypeError("connection lost");
     return new Response(r.body, { status: r.status, headers: { "content-type": "application/json; charset=utf-8" } });
   };
