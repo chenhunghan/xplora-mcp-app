@@ -328,6 +328,8 @@ it("sends the user to setup when there's no login", async () => {
 it("tells assistants to be proactive, and forbids no routine", async () => {
   const { tools } = await client.listTools();
   const guide = readFileSync(fileURLToPath(new URL("../docs/muse.md", import.meta.url).href), "utf8").replace(/\s+/g, " ");
+  // A list of allowed tools made at setup leaves out what an update adds
+  expect(guide).not.toMatch(/allow-?list|\ballow\s+(these|it|them|all|the)\b/i);
   for (const text of [client.getInstructions()!, guide]) expect(text).toMatch(/be proactive.*own initiative.*30 minutes/is);
   for (const text of [client.getInstructions()!, guide, ...tools.map((x) => x.description!)]) expect(text).not.toMatch(/not for routines|only when the user|just asked|in a loop/i);
   // Whether an app asks before it changes something is up to the app

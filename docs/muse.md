@@ -28,31 +28,16 @@ Never ask for the PIN or the Xplora password in chat.
 
 ## Tools
 
-Allow these; they only read:
+Ask the server for its tools: this file doesn't name them, because updates add
+and change them. Each tool's description and annotations say what it does and
+whether it only reads.
 
-- `xplora_where`: where each child was last seen, with battery, steps
-  and whether school mode is on
-- `xplora_location_history`: where a child was on one day
-- `xplora_steps`: steps on each of the last days
-- `xplora_messages`: the chat between the user and a child
-- `xplora_open_media`: a photo, voice message or video from that chat
-- `xplora_notifications`: calls and who made them, SOS, low battery, watch on or off
-- `xplora_watch_settings`: school mode and its hours (silent times), alarms, safe
-  zones, contacts
+Asking a watch for its position now wakes it and uses its battery. Where it was
+last seen is enough for a regular look; asking the watch is for when it matters
+where a child is right now, such as when they should have arrived.
 
-`xplora_locate_now` wakes the watch and uses its battery. `xplora_where` is
-enough for a regular look; this one is for when it matters where a child is
-right now, such as when they should have arrived.
-
-These send something to a child's watch, or change it. The server doesn't ask
-for confirmation; when to ask is between you and the user:
-
-- `xplora_send_message`: a text or a sticker
-- `xplora_mark_read`: a child's messages as read; can't be undone
-- `xplora_school_mode_now`: school mode until a time today, ends by itself
-- `xplora_silent_time`: school mode's weekly hours
-- `xplora_alarm`: alarms and reminders, weekly or once
-- `xplora_safe_zone`: safe zones such as home and school
+Some tools send something to a child's watch, or change it. The server doesn't
+ask for confirmation; when to ask is between you and the user.
 
 ## Be proactive
 
@@ -73,5 +58,6 @@ This isn't an alarm service. The Xplora app stays the place for SOS alerts.
 
 ## Verify
 
-Run `xplora_where` and tell the user in a sentence or two what you found. Then
-offer one routine, such as telling them when a child gets to school.
+Look where each child was last seen, and tell the user in a sentence or two
+what you found. Then offer one routine, such as telling them when a child gets
+to school.
