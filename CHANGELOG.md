@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.6.1...xplora-mcp-app-v0.6.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **muse:** leave the list of tools to the server ([#20](https://github.com/chenhunghan/xplora-mcp-app/issues/20)) ([6b3e50d](https://github.com/chenhunghan/xplora-mcp-app/commit/6b3e50dd91cc735b34d417f866891c3881074cb4))
+
 ## [0.6.1](https://github.com/chenhunghan/xplora-mcp-app/compare/xplora-mcp-app-v0.6.0...xplora-mcp-app-v0.6.1) (2026-12-25)
 
 
