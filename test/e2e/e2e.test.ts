@@ -127,7 +127,8 @@ describe("the deployed server, against the emulated Xplora", { timeout: 30_000 }
     const guide = await (await fetch(`${worker.origin}/muse.md`)).text();
     expect(guide).toContain(`https://${new URL(worker.origin).host}/mcp`);
     expect(guide).not.toContain("<host>");
-    for (const { name } of (await app.listTools()).tools) expect(guide).toContain(name);
+    // The server gives the list of tools: one in the guide misses what an update adds
+    for (const { name } of (await app.listTools()).tools) expect(guide).not.toContain(name);
   });
 
   it("shows nothing once the login is removed", async () => {
